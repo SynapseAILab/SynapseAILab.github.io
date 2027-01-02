@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>召喚師資料結構試煉 — 期末考</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --hex-bg-deep: #010a13;
+      --hex-bg-panel: #091428;
+      --hex-gold: #c89b3c;
+      --hex-gold-light: #f0e6d2;
+      --hex-gold-dark: #785a28;
+      --hex-cyan: #0ac8b9;
+      --hex-cyan-dark: #0397ab;
+      --hex-crimson: #ff4655;
+      --hex-border: #463714;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    /* 允許輸入框正常輸入 */
+    input {
+      -webkit-user-select: text !important;
+      -moz-user-select: text !important;
+      -ms-user-select: text !important;
+      user-select: text !important;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--hex-bg-deep);
+      color: var(--hex-gold-light);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .font-cinzel {
+      font-family: 'Cinzel', 'Inter', serif;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* 列印黑屏保護 */
+    @media print {
+      html, body {
+        background: #000000 !important;
+        color: #000000 !important;
+      }
+      body > * {
+        display: none !important;
+        visibility: hidden !important;
+      }
+    }
+
+    /* 背景與戰鬥特效 Canvas */
+    #hex-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    /* 防翻拍動態浮水印層 */
+    #watermark-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0.045;
+      background-repeat: repeat;
+    }
+
+    /* 螢幕微震 Screen Shake */
+    .shake-screen {
+      animation: screenShake 0.42s cubic-bezier(.36,.07,.19,.97) both;
+    }
+    @keyframes screenShake {
+      10%, 90% { transform: translate3d(-4px, 3px, 0); }
+      20%, 80% { transform: translate3d(6px, -4px, 0); }
+      30%, 50%, 70% { transform: translate3d(-8px, 4px, 0); }
+      40%, 60% { transform: translate3d(7px, -3px, 0); }
+    }
+
+    /* 受擊閃白與後退 */
+    .hit-flash {
+      animation: hitFlashAnim 0.45s ease-out;
+    }
+    @keyframes hitFlashAnim {
+      0% { filter: brightness(1); transform: translateX(0); }
+      20% { filter: brightness(3.5) drop-shadow(0 0 22px #ffffff); transform: translateX(14px) scale(0.94); }
+      50% { filter: brightness(1.9) drop-shadow(0 0 16px var(--hex-cyan)); transform: translateX(-8px); }
+      100% { filter: brightness(1); transform: translateX(0); }
+    }
+
+    .player-hit-flash {
+      animation: playerHitAnim 0.45s ease-out;
+    }
+    @keyframes playerHitAnim {
+      0% { filter: brightness(1); transform: translateX(0); }
+      20% { filter: brightness(3) drop-shadow(0 0 20px var(--hex-crimson)); transform: translateX(-12px) scale(0.94); }
+      50% { filter: brightness(1.6) drop-shadow(0 0 14px var(--hex-crimson)); transform: translateX(6px); }
+      100% { filter: brightness(1); transform: translateX(0); }
+    }
+
+    /* VS 能量脈衝 */
+    .vs-pulse {
+      animation: vsPulse 2s ease-in-out infinite;
+    }
+    @keyframes vsPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(200, 155, 60, 0.55)); }
+      50% { transform: scale(1.08); filter: drop-shadow(0 0 18px rgba(255, 70, 85, 0.85)); }
+    }
+
+    /* 傷害跳字動畫 */
+    .damage-popup {
+      position: fixed;
+      z-index: 48;
+      pointer-events: none;
+      font-family: 'Cinzel', 'Inter', serif;
+      font-weight: 800;
+      text-shadow: 0 0 14px rgba(0,0,0,0.9), 0 0 18px currentColor;
+      animation: damageFloat 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes damageFloat {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.5); }
+      20% { opacity: 1; transform: translate(-50%, -70%) scale(1.25); }
+      70% { opacity: 1; transform: translate(-50%, -110%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -150%) scale(0.9); }
+    }
+
+    /* 海克斯科技切角面板 */
+    .hex-panel {
+      background: linear-gradient(180deg, rgba(9, 20, 40, 0.94) 0%, rgba(1, 10, 19, 0.96) 100%);
+      border: 1px solid var(--hex-gold-dark);
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.8), inset 0 0 18px rgba(200, 155, 60, 0.08);
+      clip-path: polygon(
+        18px 0, calc(100% - 18px) 0,
+        100% 18px, 100% calc(100% - 18px),
+        calc(100% - 18px) 100%, 18px 100%,
+        0 calc(100% - 18px), 0 18px
+      );
+      position: relative;
+    }
+
+    .hex-panel::before {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border: 1px solid rgba(200, 155, 60, 0.2);
+      clip-path: polygon(
+        16px 0, calc(100% - 16px) 0,
+        100% 16px, 100% calc(100% - 16px),
+        calc(100% - 16px) 100%, 16px 100%,
+        0 calc(100% - 16px), 0 16px
+      );
+      pointer-events: none;
+    }
+
+    /* 金色按鈕 */
+    .btn-hex-gold {
+      background: linear-gradient(180deg, #1e2328 0%, #0d131a 100%);
+      border: 2px solid var(--hex-gold);
+      color: var(--hex-gold-light);
+      position: relative;
+      overflow: hidden;
+      transition: all 0.25s ease;
+      box-shadow: 0 0 15px rgba(200, 155, 60, 0.25), inset 0 0 10px rgba(200, 155, 60, 0.15);
+    }
+
+    .btn-hex-gold:hover:not(:disabled) {
+      border-color: var(--hex-gold-light);
+      box-shadow: 0 0 25px rgba(200, 155, 60, 0.55), inset 0 0 16px rgba(200, 155, 60, 0.3);
+      transform: translateY(-1px);
+      text-shadow: 0 0 8px rgba(240, 230, 210, 0.6);
+    }
+
+    .btn-hex-gold:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    /* 鎖定攻擊按鈕 */
+    .btn-hex-strike {
+      background: linear-gradient(135deg, #092c34 0%, #04151b 55%, #2b1d08 100%);
+      border: 2px solid var(--hex-cyan);
+      color: #e6fffe;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.22s ease;
+      box-shadow: 0 0 20px rgba(10, 200, 185, 0.35), inset 0 0 14px rgba(10, 200, 185, 0.2);
+    }
+
+    .btn-hex-strike:hover:not(:disabled) {
+      border-color: #f0e6d2;
+      box-shadow: 0 0 32px rgba(10, 200, 185, 0.75), 0 0 12px rgba(200, 155, 60, 0.55);
+      transform: translateY(-1px) scale(1.02);
+    }
+
+    .btn-hex-strike:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* 緋紅交卷按鈕 */
+    .btn-hex-crimson {
+      background: linear-gradient(180deg, #2b0f14 0%, #140608 100%);
+      border: 1.5px solid var(--hex-crimson);
+      color: #ffd6da;
+      transition: all 0.25s ease;
+      box-shadow: 0 0 14px rgba(255, 70, 85, 0.25);
+    }
+    .btn-hex-crimson:hover:not(:disabled) {
+      background: linear-gradient(180deg, #42131c 0%, #1e080c 100%);
+      box-shadow: 0 0 24px rgba(255, 70, 85, 0.55);
+      transform: translateY(-1px);
+    }
+
+    /* 選項卡片 */
+    .option-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(90deg, rgba(16, 29, 48, 0.85) 0%, rgba(9, 20, 40, 0.9) 100%);
+      border: 1px solid rgba(120, 90, 40, 0.65);
+      transition: all 0.22s ease;
+    }
+
+    .option-card::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(10, 200, 185, 0.14), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.55s ease;
+      pointer-events: none;
+    }
+
+    .option-card:hover {
+      border-color: var(--hex-cyan);
+      box-shadow: 0 0 16px rgba(10, 200, 185, 0.28);
+      transform: translateX(3px);
+    }
+
+    .option-card:hover::after {
+      left: 140%;
+    }
+
+    .option-card.selected {
+      background: linear-gradient(90deg, rgba(10, 200, 185, 0.22) 0%, rgba(9, 20, 40, 0.95) 100%);
+      border-color: var(--hex-cyan);
+      box-shadow: 0 0 22px rgba(10, 200, 185, 0.45), inset 0 0 14px rgba(10, 200, 185, 0.18);
+      animation: lockPulse 0.45s ease-out;
+    }
+
+    @keyframes lockPulse {
+      0% { transform: scale(0.99); box-shadow: 0 0 0 0 rgba(10, 200, 185, 0.7); }
+      50% { transform: scale(1.01); box-shadow: 0 0 0 8px rgba(10, 200, 185, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 22px rgba(10, 200, 185, 0.45); }
+    }
+
+    /* 血條動畫 */
+    .hp-bar-player {
+      background: linear-gradient(90deg, #0397ab 0%, #0ac8b9 65%, #7df9ef 100%);
+      box-shadow: 0 0 10px rgba(10, 200, 185, 0.65);
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hp-bar-boss {
+      background: linear-gradient(90deg, #ff4655 0%, #c92a38 65%, #7a1019 100%);
+      box-shadow: 0 0 12px rgba(255, 70, 85, 0.65);
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 戰鬥浮動提示文字 */
+    .battle-banner {
+      animation: bannerPop 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes bannerPop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); filter: blur(4px); }
+      20% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); filter: blur(0); }
+      75% { opacity: 1; transform: translate(-50%, -54%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -70%) scale(1.1); }
+    }
+
+    /* 題號導覽點 */
+    .nav-dot {
+      transition: all 0.2s ease;
+    }
+    .nav-dot.unanswered {
+      background: rgba(15, 25, 42, 0.85);
+      border: 1px solid rgba(120, 90, 40, 0.5);
+      color: #8a8270;
+    }
+    .nav-dot.answered {
+      background: linear-gradient(135deg, rgba(10, 200, 185, 0.35), rgba(3, 151, 171, 0.55));
+      border: 1px solid var(--hex-cyan);
+      color: #e6fffe;
+      box-shadow: 0 0 8px rgba(10, 200, 185, 0.4);
+    }
+    .nav-dot.current {
+      background: linear-gradient(135deg, #f0e6d2, #c89b3c);
+      border: 1px solid #ffffff;
+      color: #010a13;
+      font-weight: 800;
+      box-shadow: 0 0 14px rgba(240, 230, 210, 0.75);
+      transform: scale(1.12);
+    }
+
+    /* 倒數警示閃爍 */
+    .timer-danger {
+      color: #ff4655 !important;
+      border-color: #ff4655 !important;
+      animation: timerBlink 0.9s infinite;
+    }
+    @keyframes timerBlink {
+      0%, 100% { opacity: 1; box-shadow: 0 0 12px rgba(255, 70, 85, 0.65); }
+      50% { opacity: 0.55; box-shadow: 0 0 2px rgba(255, 70, 85, 0.2); }
+    }
+
+    /* 題目滑入聚氣過場 */
+    .fade-in {
+      animation: fadeIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #010a13;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #463714;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #c89b3c;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-5">
+
+  <!-- 防翻拍動態浮水印層 -->
+  <div id="watermark-layer" aria-hidden="true"></div>
+
+  <!-- 背景粒子 Canvas 與戰鬥光束 FX Canvas -->
+  <canvas id="hex-canvas"></canvas>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- 中央戰鬥提示橫幅 -->
+  <div id="battle-banner" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none hidden">
+    <div id="battle-banner-text" class="font-cinzel text-2xl sm:text-4xl font-extrabold tracking-widest text-transparent bg-clip-text bg-gradient-to-b from-white via-[#0ac8b9] to-[#c89b3c] drop-shadow-[0_0_24px_rgba(10,200,185,0.95)] whitespace-nowrap">
+      CLASH!
+    </div>
+  </div>
+
+  <!-- 頂部全域音效開關 -->
+  <button id="sound-toggle" class="fixed top-3 right-3 sm:top-4 sm:right-4 z-50 flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#785a28] bg-[#091428]/90 text-[#f0e6d2] text-xs hover:border-[#0ac8b9] transition shadow-lg cursor-pointer">
+    <svg id="sound-icon-on" class="w-4 h-4 text-[#0ac8b9]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"></path>
+    </svg>
+    <svg id="sound-icon-off" class="w-4 h-4 text-[#c89b3c] hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"></path>
+      <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"></path>
+    </svg>
+    <span id="sound-label" class="hidden sm:inline">音效：開</span>
+  </button>
+
+  <!-- 主容器 -->
+  <main id="arena-root" class="relative z-10 w-full max-w-4xl mx-auto">
+
+    <!-- 1. 開場畫面 -->
+    <section id="screen-start" class="hex-panel p-6 sm:p-10 text-center fade-in">
+      <!-- 頂部強制倒數提示（開啟網站即開始倒數） -->
+      <div class="mb-5 flex flex-wrap items-center justify-center gap-2">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#ff4655]/50 bg-[#ff4655]/10 text-[#ff8f99] text-xs font-semibold tracking-widest uppercase">
+          <span class="w-2 h-2 rounded-full bg-[#ff4655] animate-pulse"></span>
+          Hextech Arena • Final Boss Battle
+        </div>
+        <div id="start-timer-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#c89b3c]/70 bg-[#010a13] text-[#f0e6d2] text-xs font-mono-code font-bold">
+          <span>剩餘作答時間：</span>
+          <span id="start-countdown" class="text-[#0ac8b9]">60:00</span>
+        </div>
+      </div>
+
+      <h1 class="font-cinzel text-3xl sm:text-5xl font-extrabold tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-[#f0e6d2] via-[#c89b3c] to-[#785a28] mb-2">
+        召喚師資料結構試煉
+      </h1>
+      <p class="text-[#0ac8b9] tracking-[0.2em] text-sm sm:text-base font-medium mb-6">
+        — 期末考 • 25 回合盲測對決 —
+      </p>
+
+      <!-- 召喚師名稱輸入 -->
+      <div class="max-w-sm mx-auto mb-8">
+        <label for="summoner-name" class="block text-left text-xs uppercase tracking-widest text-[#c89b3c] mb-2">
+          輸入召喚師名稱 (Summoner Name)
+        </label>
+        <input
+          id="summoner-name"
+          type="text"
+          maxlength="20"
+          placeholder="例如：Faker_CSIE"
+          class="w-full px-4 py-3 rounded-lg bg-[#010a13] border border-[#785a28] text-[#f0e6d2] placeholder-[#5b5a56] focus:outline-none focus:border-[#0ac8b9] focus:ring-1 focus:ring-[#0ac8b9] transition"
+        />
+      </div>
+
+      <!-- 規則說明卡片 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-8 text-left">
+        <div class="p-4 rounded-lg border border-[#463714] bg-[#010a13]/70">
+          <div class="text-[#0ac8b9] font-bold text-sm mb-1 flex items-center gap-2">
+            <span>⚔</span> 即時奧術對決
+          </div>
+          <p class="text-xs text-[#a09b8c] leading-relaxed">
+            選擇答案後點擊「鎖定並攻擊」，發射海克斯光束轟擊虛空編譯器！
+          </p>
+        </div>
+        <div class="p-4 rounded-lg border border-[#463714] bg-[#010a13]/70">
+          <div class="text-[#ff4655] font-bold text-sm mb-1 flex items-center gap-2">
+            <span>◈</span> 嚴格盲測與防截圖
+          </div>
+          <p class="text-xs text-[#a09b8c] leading-relaxed">
+            戰鬥特效與傷害完全統一，絕不洩漏對錯；偵測截圖或切窗立即全黑屏保護。
+          </p>
+        </div>
+        <div class="p-4 rounded-lg border border-[#463714] bg-[#010a13]/70">
+          <div class="text-[#c89b3c] font-bold text-sm mb-1 flex items-center gap-2">
+            <span>♛</span> 1 小時強制倒數
+          </div>
+          <p class="text-xs text-[#a09b8c] leading-relaxed">
+            開啟網站即倒數 60 分鐘，不可暫停。時間歸零將自動關閉並鎖定試煉。
+          </p>
+        </div>
+      </div>
+
+      <button id="btn-start" class="btn-hex-gold px-10 py-4 rounded-lg text-base sm:text-lg font-bold tracking-widest uppercase cursor-pointer">
+        進入競技場 (開始對決)
+      </button>
+    </section>
+
+    <!-- 2. 考試對戰畫面 -->
+    <section id="screen-exam" class="hidden space-y-3 sm:space-y-4">
+
+      <!-- 頂部對戰競技場 HUD -->
+      <div class="hex-panel px-4 sm:px-6 py-4">
+        <div class="grid grid-cols-11 items-center gap-2 sm:gap-4">
+
+          <!-- 左側：召喚師（玩家） -->
+          <div id="player-unit" class="col-span-4 flex flex-col gap-1.5">
+            <div class="flex items-center gap-2 sm:gap-3">
+              <div id="hud-avatar" class="shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 border-[#0ac8b9] bg-[#010a13] flex items-center justify-center text-[#0ac8b9] font-cinzel font-bold text-base sm:text-lg shadow-[0_0_12px_rgba(10,200,185,0.45)]">
+                S
+              </div>
+              <div class="min-w-0">
+                <div class="text-[10px] sm:text-xs text-[#0ac8b9] uppercase tracking-wider font-semibold truncate">召喚師 (Player)</div>
+                <div id="hud-name" class="text-xs sm:text-sm font-bold text-[#f0e6d2] truncate">Summoner</div>
+              </div>
+            </div>
+            <!-- 玩家精力血條（僅隨回合壓力微幅連動，不洩漏對錯） -->
+            <div class="w-full h-2.5 sm:h-3 bg-[#010a13] rounded-full overflow-hidden border border-[#0ac8b9]/50">
+              <div id="player-hp-bar" class="hp-bar-player h-full w-full"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-[#a09b8c] font-mono-code">
+              <span>精力 / 鬥志</span>
+              <span id="player-hp-text">100%</span>
+            </div>
+          </div>
+
+          <!-- 中央：VS 能量脈衝、交鋒計數與強制倒數計時 -->
+          <div class="col-span-3 text-center flex flex-col items-center justify-center">
+            <div class="vs-pulse font-cinzel text-lg sm:text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-[#f0e6d2] via-[#c89b3c] to-[#ff4655] tracking-widest">
+              VS
+            </div>
+            <div class="text-[11px] sm:text-xs font-mono-code text-[#f0e6d2] mt-0.5">
+              第 <span id="hud-round" class="text-[#0ac8b9] font-bold">1</span> / 25 回合
+            </div>
+            <div id="hud-clash" class="text-[10px] font-cinzel font-bold text-[#ff8f99] tracking-widest mt-0.5">
+              CLASH • 0
+            </div>
+            <!-- 強制倒數計時器（不可暫停） -->
+            <div id="hud-timer-box" class="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#010a13]/90 border border-[#785a28]">
+              <span class="text-[9px] text-[#c89b3c]">剩餘</span>
+              <span class="font-mono-code text-[11px] sm:text-xs font-bold text-[#0ac8b9]" id="hud-timer">60:00</span>
+            </div>
+          </div>
+
+          <!-- 右側：資料結構大魔王 / 虛空編譯器 -->
+          <div id="boss-unit" class="col-span-4 flex flex-col gap-1.5 items-end">
+            <div class="flex items-center flex-row-reverse gap-2 sm:gap-3">
+              <div class="shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 border-[#ff4655] bg-[#1a0509] flex items-center justify-center shadow-[0_0_14px_rgba(255,70,85,0.55)]">
+                <svg class="w-6 h-6 sm:w-7 sm:h-7 text-[#ff4655]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"></polygon>
+                  <circle cx="12" cy="12" r="3" fill="currentColor"></circle>
+                </svg>
+              </div>
+              <div class="text-right min-w-0">
+                <div class="text-[10px] sm:text-xs text-[#ff4655] uppercase tracking-wider font-semibold truncate">Boss • 虛空編譯器</div>
+                <div class="text-xs sm:text-sm font-bold text-[#f0e6d2] truncate">Void Compiler</div>
+              </div>
+            </div>
+            <!-- Boss 護盾/血條（僅隨已鎖定題數等量削減，不洩漏對錯） -->
+            <div class="w-full h-2.5 sm:h-3 bg-[#010a13] rounded-full overflow-hidden border border-[#ff4655]/50 flex justify-end">
+              <div id="boss-hp-bar" class="hp-bar-boss h-full w-full"></div>
+            </div>
+            <div class="w-full flex justify-between text-[10px] text-[#a09b8c] font-mono-code">
+              <span id="boss-hp-text">100%</span>
+              <span>護盾 / 裝甲</span>
+            </div>
+          </div>
+
+        </div>
+        <div id="battle-status-text" class="mt-2 pt-1.5 border-t border-[#463714]/40 text-center text-[11px] text-[#c89b3c] tracking-widest">
+          交鋒準備中...
+        </div>
+      </div>
+
+      <!-- 中央題目卡片 -->
+      <div class="hex-panel p-5 sm:p-7 fade-in" id="question-card">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[#463714]/70">
+          <span class="px-3 py-1 rounded bg-[#0ac8b9]/10 border border-[#0ac8b9]/40 text-[#0ac8b9] text-xs font-semibold tracking-wider" id="q-category">
+            主題分類
+          </span>
+          <span class="text-xs text-[#c89b3c] font-mono-code">
+            已鎖定 <span id="hud-answered" class="text-[#0ac8b9] font-bold">0</span> / 25
+          </span>
+        </div>
+
+        <h2 id="q-text" class="text-base sm:text-xl font-semibold text-[#f0e6d2] leading-relaxed mb-4">
+          題目載入中...
+        </h2>
+
+        <!-- 程式碼區塊（若題目包含 code） -->
+        <pre id="q-code" class="hidden mb-5 p-4 rounded-lg bg-[#010a13] border border-[#463714] text-[#0ac8b9] font-mono-code text-xs sm:text-sm overflow-x-auto leading-relaxed"></pre>
+
+        <!-- 四個選項 -->
+        <div id="options-container" class="space-y-2.5 sm:space-y-3"></div>
+
+        <!-- 鎖定與攻擊按鈕列 -->
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#463714]/50">
+          <div id="lock-indicator" class="flex items-center gap-2 text-xs text-[#5b5a56]">
+            <span class="w-2 h-2 rounded-full bg-[#5b5a56]" id="lock-dot"></span>
+            <span id="lock-text">請選擇一個目標以準備攻擊</span>
+          </div>
+
+          <button id="btn-strike" class="btn-hex-strike px-6 sm:px-8 py-3 rounded-lg text-sm font-bold tracking-widest uppercase cursor-pointer flex items-center gap-2" disabled>
+            <span>⚔</span> 鎖定並攻擊 (LOCK IN & STRIKE)
+          </button>
+        </div>
+      </div>
+
+      <!-- 底部控制列與 25 題戰術導覽格 -->
+      <div class="hex-panel p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button id="btn-prev" class="btn-hex-gold px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+            ← 上一回合
+          </button>
+
+          <button id="btn-submit-open" class="btn-hex-crimson px-5 sm:px-6 py-2 rounded-lg text-xs sm:text-sm font-bold tracking-wider cursor-pointer">
+            最終結算 (Submit Exam)
+          </button>
+
+          <button id="btn-next" class="btn-hex-gold px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+            下一回合 →
+          </button>
+        </div>
+
+        <!-- 25 題戰術導覽格 -->
+        <div class="pt-3 border-t border-[#463714]/60">
+          <div class="flex items-center justify-between text-[11px] text-[#a09b8c] mb-2">
+            <span>25 題戰術導覽格（點擊自由切換回合）</span>
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-sm bg-[#0ac8b9]/60 border border-[#0ac8b9]"></i> 已鎖定</span>
+              <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-sm bg-[#c89b3c] border border-white"></i> 目前</span>
+              <span class="flex items-center gap-1"><i class="inline-block w-2.5 h-2.5 rounded-sm bg-[#0f192a] border border-[#785a28]"></i> 未作答</span>
+            </div>
+          </div>
+          <div id="nav-grid" class="grid grid-cols-5 sm:grid-cols-13 md:grid-cols-[repeat(25,minmax(0,1fr))] gap-1.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 結算畫面（嚴格盲測：僅顯示總分與段位，絕不顯示錯題/答案/解析） -->
+    <section id="screen-result" class="hidden hex-panel p-6 sm:p-10 text-center fade-in">
+      <div class="inline-flex items-center gap-2 px-3 py-1 mb-4 rounded-full border border-[#c89b3c]/50 bg-[#c89b3c]/10 text-[#c89b3c] text-xs font-semibold tracking-widest uppercase">
+        試煉結算 • 盲測完成
+      </div>
+
+      <h2 class="font-cinzel text-2xl sm:text-4xl font-bold text-[#f0e6d2] mb-1" id="result-summoner">
+        召喚師名稱
+      </h2>
+      <p class="text-xs text-[#a09b8c] mb-6" id="result-time">作答耗時：00:00</p>
+
+      <div class="relative w-44 h-44 mx-auto mb-4 flex items-center justify-center" id="rank-badge-wrap"></div>
+
+      <div id="rank-title" class="font-cinzel text-2xl sm:text-3xl font-extrabold tracking-widest mb-1">
+        CHALLENGER
+      </div>
+      <div id="rank-subtitle" class="text-sm text-[#a09b8c] mb-6">
+        最強菁英
+      </div>
+
+      <div class="max-w-xs mx-auto p-5 rounded-xl border border-[#463714] bg-[#010a13]/90 mb-8 shadow-inner">
+        <div class="text-xs uppercase tracking-widest text-[#c89b3c] mb-1">最終總分 (Final Score)</div>
+        <div class="flex items-baseline justify-center gap-1">
+          <span id="result-score" class="font-cinzel text-5xl sm:text-6xl font-extrabold text-[#f0e6d2]">0</span>
+          <span class="text-lg text-[#785a28] font-bold">/ 100</span>
+        </div>
+      </div>
+
+      <p class="text-xs text-[#785a28] mb-8 max-w-md mx-auto leading-relaxed">
+        本試煉為嚴格盲測模式，系統已完成自動評分並隱蔽所有題目對錯與解析。
+      </p>
+
+      <button id="btn-retry" class="btn-hex-gold px-10 py-3.5 rounded-lg text-base font-bold tracking-widest uppercase cursor-pointer">
+        重新挑戰 (再次隨機出題)
+      </button>
+    </section>
+  </main>
+
+  <!-- 自訂交卷確認 Modal -->
+  <div id="submit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="hex-panel max-w-md w-full p-6 text-center fade-in">
+      <h3 class="font-cinzel text-xl font-bold text-[#f0e6d2] mb-2">確認進行最終結算？</h3>
+      <p id="modal-msg" class="text-sm text-[#a09b8c] mb-6 leading-relaxed">
+        結算後將立即進行自動評分並顯示最終總分與段位。盲測模式下無法查看對錯與解析。
+      </p>
+      <div class="flex items-center justify-center gap-3">
+        <button id="btn-modal-cancel" class="btn-hex-gold px-5 py-2.5 rounded-lg text-sm font-semibold cursor-pointer">
+          返回繼續對決
+        </button>
+        <button id="btn-modal-confirm" class="btn-hex-crimson px-6 py-2.5 rounded-lg text-sm font-bold cursor-pointer">
+          確認交卷
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 防截圖全黑屏保護遮罩 -->
+  <div id="anti-capture-overlay" class="fixed inset-0 z-[9999] hidden flex-col items-center justify-center bg-black text-center p-6">
+    <div class="max-w-md w-full border border-[#ff4655]/50 bg-[#050505] rounded-xl p-8 shadow-[0_0_50px_rgba(255,70,85,0.2)]">
+      <div class="text-4xl mb-4">🛡️</div>
+      <h2 class="font-cinzel text-xl sm:text-2xl font-bold text-[#ff4655] tracking-wider mb-3">
+        安全黑屏保護已啟動
+      </h2>
+      <p id="anti-capture-reason" class="text-sm text-[#d4d4d8] leading-relaxed mb-6">
+        偵測到截圖或離開視窗行為，畫面已自動黑屏保護。
+      </p>
+      <button id="btn-restore-screen" class="btn-hex-gold px-8 py-3 rounded-lg text-sm font-bold tracking-widest uppercase cursor-pointer">
+        我已回到視窗，點擊恢復畫面
+      </button>
+    </div>
+  </div>
+
+  <!-- 時間到自動關閉鎖定終結畫面 -->
+  <div id="timeout-overlay" class="fixed inset-0 z-[10000] hidden flex-col items-center justify-center bg-black text-center p-6">
+    <div class="max-w-md w-full border border-[#785a28] bg-[#040406] rounded-xl p-8">
+      <div class="text-4xl mb-4">⏳</div>
+      <h2 class="font-cinzel text-2xl font-bold text-[#ff4655] tracking-widest mb-3">
+        試煉時間已到
+      </h2>
+      <p class="text-sm text-[#f0e6d2] mb-2">
+        網站已自動關閉與鎖定
+      </p>
+      <p id="timeout-detail" class="text-xs text-[#a09b8c] leading-relaxed">
+        60 分鐘作答時限已結束，所有互動已停用。若瀏覽器安全性限制未自動關閉分頁，請手動關閉此視窗。
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 完整 25 題題庫
+    // =========================================================================
+    const QUESTION_BANK = [
+      {
+        id: 1,
+        category: "堆疊與佇列 • Stack",
+        text: "關於資料結構「堆疊 (Stack)」的操作特性，下列敘述何者正確？",
+        options: [
+          "後進先出 (LIFO)，且 push 與 pop 都在同一端進行",
+          "先進先出 (FIFO)，push 在尾端、pop 在前端進行",
+          "先進先出 (FIFO)，且 push 與 pop 都在同一端進行",
+          "後進先出 (LIFO)，push 在前端、pop 在尾端進行"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 2,
+        category: "堆疊與佇列 • Stack",
+        text: "使用大小為 MAX_SIZE 的陣列實作堆疊，並以變數 top 記錄頂端索引（初始值 top = -1），判斷堆疊「已滿」的條件為何？",
+        options: [
+          "top == MAX_SIZE - 1",
+          "top == MAX_SIZE",
+          "top == 0",
+          "top == -1"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 3,
+        category: "堆疊與佇列 • Stack",
+        text: "承上題，使用陣列實作堆疊（初始值 top = -1）時，判斷堆疊「為空」的條件為何？",
+        options: [
+          "top == -1",
+          "top == 0",
+          "top == MAX_SIZE - 1",
+          "top == NULL"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 4,
+        category: "堆疊與佇列 • Queue",
+        text: "關於資料結構「佇列 (Queue)」的操作特性，下列敘述何者正確？",
+        options: [
+          "先進先出 (FIFO)，enqueue 在尾端 (rear)，dequeue 在前端 (front)",
+          "後進先出 (LIFO)，enqueue 與 dequeue 都在尾端 (rear)",
+          "先進先出 (FIFO)，enqueue 在前端 (front)，dequeue 在尾端 (rear)",
+          "後進先出 (LIFO)，enqueue 在前端 (front)，dequeue 在尾端 (rear)"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 5,
+        category: "堆疊與佇列 • Queue",
+        text: "使用大小為 MAX_SIZE 的「環狀陣列」實作佇列，並額外搭配變數 size 記錄目前元素個數，判斷佇列「已滿」的條件為何？",
+        options: [
+          "size == MAX_SIZE",
+          "rear == MAX_SIZE - 1",
+          "front == rear",
+          "size == MAX_SIZE - 1"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 6,
+        category: "鏈結串列 • Linked List",
+        text: "使用 C 語言的鏈結串列 (Linked List) 實作堆疊或佇列時，刪除節點後應使用哪一個函式釋放該節點佔用的動態記憶體？",
+        options: [
+          "free()",
+          "delete()",
+          "malloc()",
+          "release()"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 7,
+        category: "鏈結串列 • Linked List",
+        text: "在單向鏈結串列中，欲將新節點 new_node 插入在指標 ptr 所指節點「之後」（即 ptr 與 ptr->next 之間），下列哪一組指標指定順序正確？",
+        code: "// 已知 ptr 與 new_node 皆已指向有效節點\n// 請選擇正確的兩行程式碼順序",
+        options: [
+          "new_node->next = ptr->next;\nptr->next = new_node;",
+          "ptr->next = new_node;\nnew_node->next = ptr->next;",
+          "new_node->next = ptr;\nptr->next = new_node;",
+          "ptr->next = new_node->next;\nnew_node->next = ptr;"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 8,
+        category: "陣列與鏈結串列",
+        text: "比較「陣列 (Array)」與「鏈結串列 (Linked List)」，下列敘述何者正確？",
+        options: [
+          "陣列長度固定且插入/刪除元素時需搬移資料；鏈結串列可動態配置並透過指標連結",
+          "鏈結串列支援 O(1) 隨機存取任意元素；陣列只能循序走訪",
+          "陣列不需要連續的記憶體空間；鏈結串列必須使用連續記憶體空間",
+          "鏈結串列插入/刪除元素時必須搬移所有後續資料"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 9,
+        category: "C 語言基礎 • struct",
+        text: "在 C 語言中，若已宣告結構指標 Person *p2; 並指向某個結構變數，欲存取該結構的成員 name，應使用哪一個運算子？",
+        code: "typedef struct {\n    char name[20];\n    int age;\n} Person;\n\nPerson p1 = {\"Ahri\", 18};\nPerson *p2 = &p1;",
+        options: [
+          "p2->name",
+          "p2.name",
+          "*p2.name",
+          "&p2->name"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 10,
+        category: "C 語言基礎 • 動態記憶體",
+        text: "在 C 語言中使用動態記憶體配置函式 malloc() 時，需要引入哪一個標頭檔？且配置失敗時會回傳什麼值？",
+        options: [
+          "stdlib.h，失敗時回傳 NULL",
+          "stdio.h，失敗時回傳 -1",
+          "string.h，失敗時回傳 0",
+          "malloc.h，失敗時回傳 EOF"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 11,
+        category: "C 語言基礎 • 字串",
+        text: "在 C 語言中，以字元陣列 (char array) 儲存字串時，最後必須包含哪一個字元作為字串結束標記？",
+        options: [
+          "'\\0'",
+          "'\\n'",
+          "' ' (空白字元)",
+          "'\\t'"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 12,
+        category: "C 語言基礎 • 指標",
+        text: "在同一作業系統與編譯環境下，分別宣告 int *p1;、float *p2;、char *p3;，比較指標變數本身所佔用的記憶體大小 (sizeof(p1), sizeof(p2), sizeof(p3))，下列何者正確？",
+        options: [
+          "三者佔用的記憶體大小完全相同",
+          "sizeof(p1) > sizeof(p2) > sizeof(p3)",
+          "sizeof(p2) 最大，sizeof(p3) 最小",
+          "三者大小取決於所指向資料型態的大小"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 13,
+        category: "樹狀結構 • Tree",
+        text: "在「二元樹 (Binary Tree)」的定義中，每一個節點最多可以擁有幾個子節點？",
+        options: [
+          "2 個",
+          "1 個",
+          "3 個",
+          "沒有上限"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 14,
+        category: "樹狀結構 • Tree",
+        text: "一棵樹高（層數）為 h（根節點位於第 1 層）的「完滿二元樹 (Full Binary Tree)」，最多擁有的節點總數為何？",
+        options: [
+          "2^h - 1",
+          "2^h",
+          "2^(h-1)",
+          "h^2 - 1"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 15,
+        category: "樹狀結構 • 陣列表示法",
+        text: "使用陣列表示完滿二元樹，且根節點放在索引編號 1 的位置時，編號為 i 的父節點，其「左子節點」與「右子節點」的編號分別為何？",
+        options: [
+          "2i 與 2i + 1",
+          "2i - 1 與 2i",
+          "i + 1 與 i + 2",
+          "i / 2 與 i / 2 + 1"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 16,
+        category: "樹狀結構 • Complete Tree",
+        text: "下列關於「完整二元樹 (Complete Binary Tree)」的定義，何者正確？",
+        options: [
+          "除了最後一層之外全部填滿，且最後一層的節點全部靠左排列（編號無空號）",
+          "每個節點不是有 0 個子節點，就是恰好有 2 個子節點",
+          "所有葉節點必須全部位於同一層",
+          "左子樹的所有節點值皆小於父節點"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 17,
+        category: "二元搜尋樹 • BST",
+        text: "對一棵「二元搜尋樹 (Binary Search Tree, BST)」進行哪一種走訪，會得到由小到大排序的節點序列？",
+        options: [
+          "中序走訪 (Inorder)",
+          "前序走訪 (Preorder)",
+          "後序走訪 (Postorder)",
+          "階層走訪 (Level-order)"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 18,
+        category: "樹狀結構 • 走訪",
+        text: "二元樹的「前序走訪 (Preorder Traversal)」順序為何？",
+        options: [
+          "自己 (根) → 左子樹 → 右子樹",
+          "左子樹 → 自己 (根) → 右子樹",
+          "左子樹 → 右子樹 → 自己 (根)",
+          "右子樹 → 自己 (根) → 左子樹"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 19,
+        category: "二元搜尋樹 • BST 刪除",
+        text: "在二元搜尋樹 (BST) 中刪除一個「同時擁有左子樹與右子樹」的節點時，教材採用的取代節點找法為何？",
+        options: [
+          "往左子節點之右子樹找「最大值」取代",
+          "往左子節點之左子樹找「最小值」取代",
+          "往右子節點之右子樹找「最大值」取代",
+          "直接將左子節點刪除並拉上整個右子樹"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 20,
+        category: "遞迴 • Recursion",
+        text: "在設計一個能夠正確結束並運作的「遞迴函式 (Recursion)」時，哪兩個元素是不可或缺的？",
+        options: [
+          "終止條件 (Base Case) 與呼叫自己的遞迴部分",
+          "for 迴圈與指標變數",
+          "全域變數與 switch 條件判斷",
+          "動態記憶體配置 malloc 與 free"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 21,
+        category: "遞迴 • 費伯那西數列",
+        text: "比較計算費伯那西數列 (Fibonacci) 的「迴圈寫法」與「直接遞迴寫法」，下列敘述何者正確？",
+        options: [
+          "迴圈執行效率較快、程式行數較長；遞迴程式行數較短但包含大量重複運算，效率較慢",
+          "遞迴執行效率較快且不佔用額外堆疊空間",
+          "迴圈寫法會產生大量的重複運算，效率較遞迴慢",
+          "兩者的時間複雜度與執行效率完全相同"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 22,
+        category: "遞迴 • 河內塔 Hanoi",
+        text: "使用遞迴解「河內塔 (Hanoi Tower)」問題，欲將 n 個圓盤從「起點塔」搬移到「目標塔」（藉助「中間塔」），正確的三步驟順序為何？",
+        options: [
+          "先搬 n-1 個到中間塔 → 搬第 n 個到目標塔 → 再搬 n-1 個從中間塔到目標塔",
+          "先搬第 n 個到目標塔 → 搬 n-1 個到中間塔 → 再搬 n-1 個到目標塔",
+          "先搬 n-1 個到目標塔 → 搬 n-1 個到中間塔 → 再搬 n-1 個到目標塔",
+          "先搬第 n 個到中間塔 → 搬 n-1 個到目標塔 → 再搬第 n 個到目標塔"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 23,
+        category: "排序與搜尋 • 時間複雜度",
+        text: "「快速排序法 (Quick Sort)」在最壞狀況 (Worst Case) 與平均狀況 (Average Case) 下的時間複雜度分別為何？",
+        options: [
+          "最壞 O(n²)，平均 O(n log₂ n)",
+          "最壞 O(n log₂ n)，平均 O(n)",
+          "最壞 O(n²)，平均 O(n²)",
+          "最壞 O(n)，平均 O(n log₂ n)"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 24,
+        category: "排序與搜尋 • 穩定性",
+        text: "關於排序演算法的「穩定性 (Stability)」（相同鍵值的資料在排序後是否維持原本的相對順序），下列敘述何者正確？",
+        options: [
+          "氣泡排序 (Bubble Sort) 是穩定的；選擇排序與快速排序是不穩定的",
+          "選擇排序 (Selection Sort) 是穩定的；氣泡排序是不穩定的",
+          "快速排序 (Quick Sort) 是穩定的；插入排序是不穩定的",
+          "三種排序法全部都是穩定排序"
+        ],
+        answerIndex: 0
+      },
+      {
+        id: 25,
+        category: "排序與搜尋 • 二分搜尋",
+        text: "使用「二分搜尋法 (Binary Search)」搜尋目標資料之前，必須先滿足什麼前提條件？",
+        options: [
+          "資料必須先經過排序",
+          "資料必須以單向鏈結串列儲存",
+          "資料筆數必須是 2 的次方",
+          "資料中不能有重複的數值"
+        ],
+        answerIndex: 0
+      }
+    ];
+
+    // =========================================================================
+    // 2. Web Audio API 合成海克斯音效（強化打擊感、反擊嘶鳴、倒數緊急音）
+    // =========================================================================
+    class HextechAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playTone(freq, duration, type = 'sine', gainVal = 0.08, endFreq = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        if (endFreq) {
+          osc.frequency.exponentialRampToValueAtTime(endFreq, this.ctx.currentTime + duration);
+        }
+        gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      }
+      hover() {
+        this.playTone(620, 0.06, 'triangle', 0.02, 780);
+      }
+      selectRune() {
+        this.playTone(480, 0.09, 'sine', 0.06, 720);
+      }
+      strikeBeam() {
+        // 聚氣
+        this.playTone(180, 0.14, 'sine', 0.05, 520);
+        // 光束飛行
+        setTimeout(() => {
+          this.playTone(260, 0.24, 'sawtooth', 0.055, 960);
+        }, 60);
+        // 低音重擊爆炸 (Hit Impact)
+        setTimeout(() => {
+          this.playTone(125, 0.34, 'triangle', 0.18, 32);
+          this.playTone(540, 0.12, 'square', 0.035, 140);
+        }, 190);
+      }
+      bossCounter() {
+        // 反擊嘶鳴
+        this.playTone(240, 0.22, 'sawtooth', 0.05, 68);
+        setTimeout(() => {
+          this.playTone(100, 0.18, 'triangle', 0.11, 42);
+        }, 160);
+      }
+      warningBeep() {
+        this.playTone(880, 0.08, 'sine', 0.03, 660);
+      }
+      nav() {
+        this.playTone(440, 0.08, 'sine', 0.04, 520);
+      }
+      startExam() {
+        const notes = [261.6, 329.6, 392.0, 523.2];
+        notes.forEach((n, i) => {
+          setTimeout(() => this.playTone(n, 0.35, 'triangle', 0.06), i * 80);
+        });
+      }
+      submitEpic() {
+        const chord = [196.0, 293.7, 392.0, 493.9, 587.3, 784.0];
+        chord.forEach((freq, i) => {
+          setTimeout(() => this.playTone(freq, 1.1, 'triangle', 0.055), i * 55);
+        });
+      }
+    }
+
+    const sfx = new HextechAudio();
+
+    // =========================================================================
+    // 3. Fisher-Yates 洗牌演算法
+    // =========================================================================
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // =========================================================================
+    // 4. 狀態管理（含 1 小時強制倒數與防截圖）
+    // =========================================================================
+    const TOTAL_EXAM_SECONDS = 3600; // 60 分鐘
+
+    let state = {
+      summonerName: "Summoner",
+      quizItems: [],
+      answers: [],
+      pendingChoice: null,
+      currentIndex: 0,
+      remainingSeconds: TOTAL_EXAM_SECONDS,
+      elapsedSeconds: 0,
+      timerInterval: null,
+      isAnimatingStrike: false,
+      isTimedOut: false,
+      isSubmitted: false
+    };
+
+    const screenStart = document.getElementById('screen-start');
+    const screenExam = document.getElementById('screen-exam');
+    const screenResult = document.getElementById('screen-result');
+    const submitModal = document.getElementById('submit-modal');
+    const arenaRoot = document.getElementById('arena-root');
+    const antiCaptureOverlay = document.getElementById('anti-capture-overlay');
+    const antiCaptureReason = document.getElementById('anti-capture-reason');
+    const timeoutOverlay = document.getElementById('timeout-overlay');
+
+    function prepareRandomizedExam() {
+      const shuffledQuestions = shuffleArray(QUESTION_BANK);
+      state.quizItems = shuffledQuestions.map((q) => {
+        const wrappedOptions = q.options.map((text, idx) => ({
+          text,
+          isCorrect: idx === q.answerIndex
+        }));
+        return {
+          id: q.id,
+          category: q.category,
+          text: q.text,
+          code: q.code || null,
+          options: shuffleArray(wrappedOptions)
+        };
+      });
+      state.answers = new Array(state.quizItems.length).fill(null);
+      state.pendingChoice = null;
+      state.currentIndex = 0;
+      state.isAnimatingStrike = false;
+      state.isSubmitted = false;
+    }
+
+    function formatTime(sec) {
+      const safe = Math.max(0, sec);
+      const m = String(Math.floor(safe / 60)).padStart(2, '0');
+      const s = String(safe % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    // 更新動態浮水印
+    function updateWatermark() {
+      const layer = document.getElementById('watermark-layer');
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      const label = `${state.summonerName}  •  ${timeStr}  •  NO CAPTURE`;
+      const svg = `
+        <svg xmlns='http://www.w3.org/2000/svg' width='320' height='180'>
+          <text x='10' y='100' fill='#f0e6d2' font-size='14' font-family='JetBrains Mono, monospace' transform='rotate(-22 160 90)'>
+            ${label.replace(/[<>&'"]/g, '')}
+          </text>
+        </svg>
+      `;
+      layer.style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+    }
+
+    // 啟動 1 小時強制倒數（開啟網站即執行，不可暫停）
+    function startGlobalCountdown() {
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      renderCountdownUI();
+      state.timerInterval = setInterval(() => {
+        if (state.isTimedOut) return;
+        state.remainingSeconds--;
+        state.elapsedSeconds++;
+        renderCountdownUI();
+
+        // 剩餘 5 分鐘內每秒低干擾警示音（僅在關鍵秒數或每 15 秒響一次，避免過度擾民）
+        if (state.remainingSeconds > 0 && state.remainingSeconds <= 300) {
+          if (state.remainingSeconds <= 10 || state.remainingSeconds % 15 === 0) {
+            sfx.warningBeep();
+          }
+        }
+
+        // 每 10 秒更新一次浮水印時間
+        if (state.elapsedSeconds % 10 === 0) {
+          updateWatermark();
+        }
+
+        if (state.remainingSeconds <= 0) {
+          handleTimeOut();
+        }
+      }, 1000);
+    }
+
+    function renderCountdownUI() {
+      const text = formatTime(state.remainingSeconds);
+      const startEl = document.getElementById('start-countdown');
+      const startBadge = document.getElementById('start-timer-badge');
+      const hudEl = document.getElementById('hud-timer');
+      const hudBox = document.getElementById('hud-timer-box');
+
+      if (startEl) startEl.textContent = text;
+      if (hudEl) hudEl.textContent = text;
+
+      const isDanger = state.remainingSeconds <= 300;
+      if (isDanger) {
+        if (startBadge) startBadge.classList.add('timer-danger');
+        if (hudBox) hudBox.classList.add('timer-danger');
+      } else {
+        if (startBadge) startBadge.classList.remove('timer-danger');
+        if (hudBox) hudBox.classList.remove('timer-danger');
+      }
+    }
+
+    function handleTimeOut() {
+      state.isTimedOut = true;
+      if (state.timerInterval) clearInterval(state.timerInterval);
+
+      // 嘗試自動關閉分頁
+      try {
+        window.open('', '_self');
+        window.close();
+      } catch (e) {
+        // 忽略瀏覽器安全限制例外
+      }
+
+      // 同步鎖定並覆蓋為終結畫面
+      const lockedCount = state.answers.filter((a) => a !== null).length;
+      const detailEl = document.getElementById('timeout-detail');
+      if (state.isSubmitted) {
+        detailEl.textContent = '60 分鐘作答時限已結束，你已完成結算。因瀏覽器安全性限制若未自動關閉分頁，請手動關閉此視窗。';
+      } else {
+        detailEl.textContent = `60 分鐘作答時限已結束（已鎖定 ${lockedCount} / 25 題），所有作答與互動已停用。若瀏覽器未自動關閉分頁，請手動關閉此視窗。`;
+      }
+      timeoutOverlay.classList.remove('hidden');
+      timeoutOverlay.classList.add('flex');
+    }
+
+    // 防截圖黑屏觸發
+    function triggerBlackout(reasonText) {
+      if (state.isTimedOut) return;
+      antiCaptureReason.textContent = reasonText || '偵測到截圖或離開視窗行為，畫面已自動黑屏保護。';
+      antiCaptureOverlay.classList.remove('hidden');
+      antiCaptureOverlay.classList.add('flex');
+    }
+
+    document.getElementById('btn-restore-screen').addEventListener('click', () => {
+      antiCaptureOverlay.classList.add('hidden');
+      antiCaptureOverlay.classList.remove('flex');
+    });
+
+    // 偵測視窗失焦與切換分頁
+    window.addEventListener('blur', () => {
+      triggerBlackout('偵測到視窗失焦（可能正使用截圖工具或切換應用程式），畫面已自動黑屏保護。');
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        triggerBlackout('偵測到切換分頁或縮小視窗，畫面已自動黑屏保護。');
+      }
+    });
+
+    // 偵測截圖快捷鍵與 PrintScreen
+    document.addEventListener('keydown', (e) => {
+      const key = e.key ? e.key.toLowerCase() : '';
+      const isPrintScreen = e.key === 'PrintScreen' || e.code === 'PrintScreen';
+      const isWinSnip = (e.ctrlKey && e.shiftKey && key === 's');
+      const isDevTools = (e.ctrlKey && e.shiftKey && key === 'i');
+      const isPrint = ((e.ctrlKey || e.metaKey) && key === 'p');
+      const isMacShot = (e.metaKey && e.shiftKey && (key === '3' || key === '4' || key === '5'));
+
+      if (isPrintScreen) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText('');
+          }
+        } catch (err) {}
+        triggerBlackout('偵測到按下 PrintScreen 截圖鍵，已清空剪貼簿並啟動黑屏保護。');
+      } else if (isWinSnip || isDevTools || isPrint || isMacShot) {
+        e.preventDefault();
+        triggerBlackout('偵測到系統截圖、列印或開發者工具快捷鍵，畫面已自動黑屏保護。');
+      }
+    });
+
+    // 禁用滑鼠右鍵、複製、剪下、拖曳
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('copy', (e) => e.preventDefault());
+    document.addEventListener('cut', (e) => e.preventDefault());
+    document.addEventListener('dragstart', (e) => e.preventDefault());
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // 顯示中央戰鬥提示橫幅
+    function showBattleBanner(text) {
+      const banner = document.getElementById('battle-banner');
+      const bannerText = document.getElementById('battle-banner-text');
+      bannerText.textContent = text;
+      banner.classList.remove('hidden');
+      banner.classList.remove('battle-banner');
+      void banner.offsetWidth;
+      banner.classList.add('battle-banner');
+      setTimeout(() => banner.classList.add('hidden'), 980);
+    }
+
+    // 傷害跳字演出（嚴格盲測：所有回合統一數值與字樣）
+    function spawnDamagePopup(x, y, text, color) {
+      const el = document.createElement('div');
+      el.className = 'damage-popup text-xl sm:text-3xl tracking-wider';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.color = color;
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 920);
+    }
+
+    // 更新競技場 HUD 血條（嚴格盲測：僅依據「已鎖定回合數」等比例扣血）
+    function updateArenaHUD() {
+      const lockedCount = state.answers.filter((a) => a !== null).length;
+      document.getElementById('hud-answered').textContent = lockedCount;
+      document.getElementById('hud-round').textContent = state.currentIndex + 1;
+      document.getElementById('hud-clash').textContent = `CLASH • ${lockedCount}`;
+
+      const bossPct = Math.max(0, Math.round(((25 - lockedCount) / 25) * 100));
+      document.getElementById('boss-hp-bar').style.width = `${bossPct}%`;
+      document.getElementById('boss-hp-text').textContent = `${bossPct}%`;
+
+      const playerPct = Math.max(35, Math.round(100 - lockedCount * 2.5));
+      document.getElementById('player-hp-bar').style.width = `${playerPct}%`;
+      document.getElementById('player-hp-text').textContent = `${playerPct}%`;
+    }
+
+    function renderQuestion() {
+      const item = state.quizItems[state.currentIndex];
+      const lockedIdx = state.answers[state.currentIndex];
+      const activeIdx = state.pendingChoice !== null ? state.pendingChoice : lockedIdx;
+
+      const card = document.getElementById('question-card');
+      card.classList.remove('fade-in');
+      void card.offsetWidth;
+      card.classList.add('fade-in');
+
+      document.getElementById('q-category').textContent = item.category;
+      document.getElementById('q-text').textContent = item.text;
+
+      const codeEl = document.getElementById('q-code');
+      if (item.code) {
+        codeEl.textContent = item.code;
+        codeEl.classList.remove('hidden');
+      } else {
+        codeEl.classList.add('hidden');
+      }
+
+      const labels = ['A', 'B', 'C', 'D'];
+      const optionsContainer = document.getElementById('options-container');
+      optionsContainer.innerHTML = '';
+
+      item.options.forEach((opt, idx) => {
+        const isSelected = activeIdx === idx;
+        const isLockedThis = lockedIdx === idx && state.pendingChoice === null;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `option-card w-full text-left p-3.5 sm:p-4 rounded-lg flex items-start gap-3 sm:gap-4 cursor-pointer ${isSelected ? 'selected' : ''}`;
+
+        btn.innerHTML = `
+          <span class="shrink-0 w-7 h-7 rounded flex items-center justify-center font-cinzel font-bold text-sm border ${
+            isSelected
+              ? 'bg-[#0ac8b9] text-[#010a13] border-[#aefaf3]'
+              : 'bg-[#010a13] text-[#c89b3c] border-[#785a28]'
+          }">${labels[idx]}</span>
+          <span class="text-sm sm:text-base text-[#f0e6d2] whitespace-pre-wrap leading-relaxed font-medium">${escapeHtml(opt.text)}</span>
+          ${isLockedThis
+            ? '<span class="ml-auto shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#0ac8b9]/20 border border-[#0ac8b9] text-[#0ac8b9]">已鎖定</span>'
+            : isSelected
+              ? '<span class="ml-auto shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#c89b3c]/20 border border-[#c89b3c] text-[#f0e6d2]">目標鎖定中</span>'
+              : ''}
+        `;
+
+        btn.addEventListener('mouseenter', () => sfx.hover());
+        btn.addEventListener('click', () => {
+          if (state.isAnimatingStrike || state.isTimedOut) return;
+          state.pendingChoice = idx;
+          sfx.selectRune();
+          document.getElementById('battle-status-text').textContent = `目標 ${labels[idx]} 鎖定！`;
+          renderQuestion();
+        });
+
+        optionsContainer.appendChild(btn);
+      });
+
+      const lockDot = document.getElementById('lock-dot');
+      const lockText = document.getElementById('lock-text');
+      const strikeBtn = document.getElementById('btn-strike');
+
+      if (activeIdx !== null) {
+        strikeBtn.disabled = false;
+        lockDot.className = 'w-2 h-2 rounded-full bg-[#0ac8b9] animate-pulse';
+        if (state.pendingChoice !== null) {
+          lockText.textContent = `已選取 ${labels[activeIdx]} — 點擊右側「鎖定並攻擊」發動奧術！`;
+          lockText.className = 'text-[#f0e6d2] font-semibold';
+        } else {
+          lockText.textContent = `本回合已鎖定選項 ${labels[activeIdx]}（可重選並再次攻擊）`;
+          lockText.className = 'text-[#0ac8b9] font-semibold';
+        }
+      } else {
+        strikeBtn.disabled = true;
+        lockDot.className = 'w-2 h-2 rounded-full bg-[#5b5a56]';
+        lockText.textContent = '請選擇一個目標以準備攻擊';
+        lockText.className = 'text-[#5b5a56]';
+      }
+
+      document.getElementById('btn-prev').disabled = state.currentIndex === 0;
+      document.getElementById('btn-next').disabled = state.currentIndex === state.quizItems.length - 1;
+
+      updateArenaHUD();
+      renderNavGrid();
+    }
+
+    function renderNavGrid() {
+      const grid = document.getElementById('nav-grid');
+      grid.innerHTML = '';
+      state.quizItems.forEach((_, idx) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        let statusClass = 'unanswered';
+        if (idx === state.currentIndex) statusClass = 'current';
+        else if (state.answers[idx] !== null) statusClass = 'answered';
+
+        dot.className = `nav-dot ${statusClass} h-8 sm:h-7 rounded text-xs font-mono-code flex items-center justify-center cursor-pointer`;
+        dot.textContent = idx + 1;
+        dot.addEventListener('click', () => {
+          if (state.isAnimatingStrike || state.isTimedOut) return;
+          state.pendingChoice = null;
+          state.currentIndex = idx;
+          sfx.nav();
+          document.getElementById('battle-status-text').textContent = '交鋒準備中...';
+          renderQuestion();
+        });
+        grid.appendChild(dot);
+      });
+    }
+
+    // 執行「鎖定並攻擊」戰鬥演出（嚴格盲測：演出、跳字、扣血完全統一）
+    let hitstopFrames = 0;
+
+    function executeStrike() {
+      if (state.isAnimatingStrike || state.isTimedOut) return;
+      const chosen = state.pendingChoice !== null ? state.pendingChoice : state.answers[state.currentIndex];
+      if (chosen === null) return;
+
+      state.isAnimatingStrike = true;
+      state.answers[state.currentIndex] = chosen;
+      state.pendingChoice = null;
+
+      const playerEl = document.getElementById('player-unit');
+      const bossEl = document.getElementById('boss-unit');
+      const pRect = playerEl.getBoundingClientRect();
+      const bRect = bossEl.getBoundingClientRect();
+
+      const startX = pRect.left + pRect.width * 0.6;
+      const startY = pRect.top + pRect.height * 0.45;
+      const endX = bRect.left + bRect.width * 0.4;
+      const endY = bRect.top + bRect.height * 0.45;
+
+      const bannerPool = ['CLASH!', 'STRIKE!', 'ARCANE HIT!'];
+      const chosenBanner = bannerPool[state.currentIndex % bannerPool.length];
+
+      sfx.strikeBeam();
+      document.getElementById('battle-status-text').textContent = '釋放奧術光束！';
+      showBattleBanner(chosenBanner);
+
+      spawnProjectile(startX, startY, endX, endY, '#0ac8b9', '#f0e6d2', () => {
+        // 命中停頓 (Hitstop)
+        hitstopFrames = 4;
+
+        spawnImpactSparks(endX, endY, '#0ac8b9', '#c89b3c', 44);
+        spawnDamagePopup(endX, endY - 12, '-4%  STRIKE!', '#0ac8b9');
+
+        arenaRoot.classList.remove('shake-screen');
+        void arenaRoot.offsetWidth;
+        arenaRoot.classList.add('shake-screen');
+
+        bossEl.classList.remove('hit-flash');
+        void bossEl.offsetWidth;
+        bossEl.classList.add('hit-flash');
+
+        updateArenaHUD();
+
+        // Boss 蓄力反擊緋紅虛空雷射（演出統一）
+        setTimeout(() => {
+          sfx.bossCounter();
+          spawnProjectile(endX, endY, startX, startY, '#ff4655', '#ffd6da', () => {
+            spawnImpactSparks(startX, startY, '#ff4655', '#7df9ef', 26);
+            spawnDamagePopup(startX, startY - 10, 'CLASH!', '#ff4655');
+
+            playerEl.classList.remove('player-hit-flash');
+            void playerEl.offsetWidth;
+            playerEl.classList.add('player-hit-flash');
+
+            setTimeout(() => {
+              state.isAnimatingStrike = false;
+              const answeredCount = state.answers.filter((a) => a !== null).length;
+
+              if (state.currentIndex < state.quizItems.length - 1) {
+                state.currentIndex++;
+                document.getElementById('battle-status-text').textContent = '交鋒準備中...';
+                renderQuestion();
+              } else {
+                document.getElementById('battle-status-text').textContent = '回合交鋒完成！';
+                renderQuestion();
+                if (answeredCount === state.quizItems.length) {
+                  openSubmitModal();
+                }
+              }
+            }, 220);
+          });
+        }, 210);
+      });
+    }
+
+    function openSubmitModal() {
+      if (state.isTimedOut) return;
+      const unanswered = state.answers.filter((a) => a === null).length;
+      const modalMsg = document.getElementById('modal-msg');
+      if (unanswered > 0) {
+        modalMsg.innerHTML = `你還有 <span class="text-[#c89b3c] font-bold">${unanswered}</span> 題尚未鎖定！結算後將立即自動評分，盲測模式下無法查看對錯與解析。`;
+      } else {
+        modalMsg.textContent = '25 回合交鋒已全部鎖定完成！確認進行最終結算並揭曉你的專屬段位嗎？';
+      }
+      submitModal.classList.remove('hidden');
+      submitModal.classList.add('flex');
+      sfx.nav();
+    }
+
+    function getRankInfo(score) {
+      if (score >= 96) return { en: "CHALLENGER", zh: "最強菁英", color: "#f4c874", glow: "#0ac8b9" };
+      if (score >= 92) return { en: "GRANDMASTER", zh: "傲世宗師", color: "#ff4655", glow: "#c89b3c" };
+      if (score >= 88) return { en: "MASTER", zh: "超凡大師", color: "#c471ed", glow: "#9b51e0" };
+      if (score >= 80) return { en: "DIAMOND", zh: "璀璨鑽石", color: "#67b7f7", glow: "#3b82f6" };
+      if (score >= 72) return { en: "EMERALD", zh: "精翠翡翠", color: "#2dd4bf", glow: "#059669" };
+      if (score >= 64) return { en: "PLATINUM", zh: "尊爵白金", color: "#5eead4", glow: "#0d9488" };
+      if (score >= 56) return { en: "GOLD", zh: "榮耀金牌", color: "#eab308", glow: "#ca8a04" };
+      if (score >= 44) return { en: "SILVER", zh: "不屈銀牌", color: "#cbd5e1", glow: "#64748b" };
+      if (score >= 28) return { en: "BRONZE", zh: "英勇銅牌", color: "#d97706", glow: "#92400e" };
+      return { en: "IRON", zh: "鐵牌", color: "#94a3b8", glow: "#475569" };
+    }
+
+    function renderRankBadge(rank) {
+      return `
+        <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-[0_0_24px_${rank.glow}]">
+          <defs>
+            <linearGradient id="rankGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+              <stop offset="40%" stop-color="${rank.color}"/>
+              <stop offset="100%" stop-color="${rank.glow}"/>
+            </linearGradient>
+          </defs>
+          <circle cx="100" cy="100" r="88" fill="none" stroke="${rank.color}" stroke-width="2" stroke-dasharray="10 6" opacity="0.65">
+            <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="18s" repeatCount="indefinite"/>
+          </circle>
+          <polygon points="100,18 164,56 150,136 100,182 50,136 36,56" fill="#091428" stroke="url(#rankGrad)" stroke-width="6"/>
+          <polygon points="100,32 150,62 138,128 100,166 62,128 50,62" fill="#010a13" stroke="${rank.color}" stroke-width="1.5" opacity="0.8"/>
+          <polygon points="100,52 130,100 100,148 70,100" fill="url(#rankGrad)" opacity="0.95"/>
+          <polygon points="100,66 116,100 100,134 84,100" fill="#ffffff" opacity="0.45"/>
+          <circle cx="100" cy="18" r="5" fill="#f0e6d2"/>
+        </svg>
+      `;
+    }
+
+    function submitExam() {
+      state.isSubmitted = true;
+
+      let correctCount = 0;
+      state.quizItems.forEach((item, idx) => {
+        const chosen = state.answers[idx];
+        if (chosen !== null && item.options[chosen] && item.options[chosen].isCorrect) {
+          correctCount++;
+        }
+      });
+
+      const finalScore = correctCount * 4;
+      const rank = getRankInfo(finalScore);
+
+      screenExam.classList.add('hidden');
+      screenResult.classList.remove('hidden');
+      sfx.submitEpic();
+
+      document.getElementById('result-summoner').textContent = state.summonerName;
+      document.getElementById('result-time').textContent = `作答耗時：${formatTime(state.elapsedSeconds)}（剩餘 ${formatTime(state.remainingSeconds)}）`;
+      document.getElementById('rank-badge-wrap').innerHTML = renderRankBadge(rank);
+
+      const titleEl = document.getElementById('rank-title');
+      titleEl.textContent = rank.en;
+      titleEl.style.color = rank.color;
+      titleEl.style.textShadow = `0 0 18px ${rank.glow}`;
+      document.getElementById('rank-subtitle').textContent = rank.zh;
+
+      const scoreEl = document.getElementById('result-score');
+      let currentDisplay = 0;
+      scoreEl.textContent = '0';
+      if (finalScore > 0) {
+        const step = Math.max(1, Math.ceil(finalScore / 35));
+        const counter = setInterval(() => {
+          currentDisplay += step;
+          if (currentDisplay >= finalScore) {
+            currentDisplay = finalScore;
+            clearInterval(counter);
+          }
+          scoreEl.textContent = currentDisplay;
+        }, 30);
+      }
+
+      spawnImpactSparks(window.innerWidth / 2, window.innerHeight / 2, rank.color, rank.glow, 70);
+    }
+
+    // =========================================================================
+    // 5. 事件綁定
+    // =========================================================================
+    document.getElementById('sound-toggle').addEventListener('click', () => {
+      sfx.muted = !sfx.muted;
+      document.getElementById('sound-icon-on').classList.toggle('hidden', sfx.muted);
+      document.getElementById('sound-icon-off').classList.toggle('hidden', !sfx.muted);
+      document.getElementById('sound-label').textContent = sfx.muted ? '音效：關' : '音效：開';
+    });
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      if (state.isTimedOut) return;
+      const nameInput = document.getElementById('summoner-name').value.trim();
+      state.summonerName = nameInput || 'Summoner';
+      document.getElementById('hud-name').textContent = state.summonerName;
+      document.getElementById('hud-avatar').textContent = state.summonerName.charAt(0).toUpperCase();
+      updateWatermark();
+
+      prepareRandomizedExam();
+      sfx.startExam();
+
+      screenStart.classList.add('hidden');
+      screenExam.classList.remove('hidden');
+      document.getElementById('battle-status-text').textContent = '交鋒準備中...';
+      renderQuestion();
+    });
+
+    document.getElementById('btn-strike').addEventListener('click', executeStrike);
+
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      if (state.isAnimatingStrike || state.isTimedOut || state.currentIndex <= 0) return;
+      state.pendingChoice = null;
+      state.currentIndex--;
+      sfx.nav();
+      renderQuestion();
+    });
+
+    document.getElementById('btn-next').addEventListener('click', () => {
+      if (state.isAnimatingStrike || state.isTimedOut || state.currentIndex >= state.quizItems.length - 1) return;
+      state.pendingChoice = null;
+      state.currentIndex++;
+      sfx.nav();
+      renderQuestion();
+    });
+
+    document.getElementById('btn-submit-open').addEventListener('click', openSubmitModal);
+
+    document.getElementById('btn-modal-cancel').addEventListener('click', () => {
+      submitModal.classList.add('hidden');
+      submitModal.classList.remove('flex');
+    });
+
+    document.getElementById('btn-modal-confirm').addEventListener('click', () => {
+      submitModal.classList.add('hidden');
+      submitModal.classList.remove('flex');
+      submitExam();
+    });
+
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      if (state.isTimedOut) return;
+      prepareRandomizedExam();
+      sfx.startExam();
+      screenResult.classList.add('hidden');
+      screenExam.classList.remove('hidden');
+      document.getElementById('battle-status-text').textContent = '交鋒準備中...';
+      renderQuestion();
+    });
+
+    // =========================================================================
+    // 6. 背景 Canvas + 戰鬥光束 FX Canvas 動畫系統
+    // =========================================================================
+    const bgCanvas = document.getElementById('hex-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    const fxCanvas = document.getElementById('fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+
+    let bgParticles = [];
+    let projectiles = [];
+    let sparks = [];
+    let angle = 0;
+
+    function resizeCanvases() {
+      bgCanvas.width = window.innerWidth;
+      bgCanvas.height = window.innerHeight;
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+
+    function initBgParticles() {
+      bgParticles = [];
+      const count = Math.min(60, Math.floor((window.innerWidth * window.innerHeight) / 20000));
+      for (let i = 0; i < count; i++) {
+        bgParticles.push({
+          x: Math.random() * bgCanvas.width,
+          y: Math.random() * bgCanvas.height,
+          r: Math.random() * 2 + 0.6,
+          vx: (Math.random() - 0.5) * 0.28,
+          vy: -Math.random() * 0.42 - 0.1,
+          color: Math.random() > 0.45 ? 'rgba(200,155,60,' : 'rgba(10,200,185,',
+          alpha: Math.random() * 0.5 + 0.15
+        });
+      }
+    }
+
+    function spawnProjectile(sx, sy, tx, ty, color, coreColor, onHit) {
+      projectiles.push({
+        sx, sy, tx, ty,
+        x: sx, y: sy,
+        progress: 0,
+        speed: 0.08,
+        color,
+        coreColor,
+        onHit
+      });
+    }
+
+    function spawnImpactSparks(x, y, color1, color2, count = 28) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 6.5 + 1.8;
+        sparks.push({
+          x, y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          r: Math.random() * 3.8 + 1.2,
+          life: 1,
+          color: i % 2 === 0 ? color1 : color2
+        });
+      }
+    }
+
+    function animate() {
+      // 命中停頓 (Hitstop)
+      if (hitstopFrames > 0) {
+        hitstopFrames--;
+        requestAnimationFrame(animate);
+        return;
+      }
+
+      bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+      const grad = bgCtx.createRadialGradient(
+        bgCanvas.width / 2, bgCanvas.height / 2, 0,
+        bgCanvas.width / 2, bgCanvas.height / 2, Math.max(bgCanvas.width, bgCanvas.height) * 0.72
+      );
+      grad.addColorStop(0, '#091428');
+      grad.addColorStop(1, '#010a13');
+      bgCtx.fillStyle = grad;
+      bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+      bgCtx.save();
+      bgCtx.translate(bgCanvas.width / 2, bgCanvas.height / 2);
+      bgCtx.rotate(angle);
+      const radius = Math.min(bgCanvas.width, bgCanvas.height) * 0.42;
+      bgCtx.strokeStyle = 'rgba(200, 155, 60, 0.055)';
+      bgCtx.lineWidth = 1.2;
+      bgCtx.beginPath();
+      bgCtx.arc(0, 0, radius, 0, Math.PI * 2);
+      bgCtx.stroke();
+      bgCtx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i;
+        if (i === 0) bgCtx.moveTo(Math.cos(a) * radius, Math.sin(a) * radius);
+        else bgCtx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+      }
+      bgCtx.closePath();
+      bgCtx.stroke();
+      bgCtx.restore();
+      angle += 0.0012;
+
+      bgParticles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.y < -10) {
+          p.y = bgCanvas.height + 10;
+          p.x = Math.random() * bgCanvas.width;
+        }
+        bgCtx.beginPath();
+        bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        bgCtx.fillStyle = `${p.color}${p.alpha})`;
+        bgCtx.fill();
+      });
+
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const proj = projectiles[i];
+        proj.progress += proj.speed;
+        const t = Math.min(1, proj.progress);
+        const prevT = Math.max(0, t - 0.3);
+
+        const cx = proj.sx + (proj.tx - proj.sx) * t;
+        const cy = proj.sy + (proj.ty - proj.sy) * t;
+        const px = proj.sx + (proj.tx - proj.sx) * prevT;
+        const py = proj.sy + (proj.ty - proj.sy) * prevT;
+
+        fxCtx.save();
+        fxCtx.lineCap = 'round';
+        fxCtx.strokeStyle = proj.color;
+        fxCtx.lineWidth = 12;
+        fxCtx.shadowColor = proj.color;
+        fxCtx.shadowBlur = 26;
+        fxCtx.beginPath();
+        fxCtx.moveTo(px, py);
+        fxCtx.lineTo(cx, cy);
+        fxCtx.stroke();
+
+        fxCtx.strokeStyle = proj.coreColor;
+        fxCtx.lineWidth = 4;
+        fxCtx.beginPath();
+        fxCtx.moveTo(px, py);
+        fxCtx.lineTo(cx, cy);
+        fxCtx.stroke();
+
+        fxCtx.beginPath();
+        fxCtx.arc(cx, cy, 9, 0, Math.PI * 2);
+        fxCtx.fillStyle = proj.coreColor;
+        fxCtx.fill();
+        fxCtx.restore();
+
+        if (proj.progress >= 1) {
+          const cb = proj.onHit;
+          projectiles.splice(i, 1);
+          if (cb) cb();
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vx *= 0.94;
+        s.vy *= 0.94;
+        s.life -= 0.025;
+        if (s.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        fxCtx.save();
+        fxCtx.globalAlpha = s.life;
+        fxCtx.fillStyle = s.color;
+        fxCtx.shadowColor = s.color;
+        fxCtx.shadowBlur = 10;
+        fxCtx.beginPath();
+        fxCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        fxCtx.fill();
+        fxCtx.restore();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', () => {
+      resizeCanvases();
+      initBgParticles();
+    });
+
+    window.onload = function () {
+      resizeCanvases();
+      initBgParticles();
+      updateWatermark();
+      startGlobalCountdown(); // 一打開網站立即開始 1 小時強制倒數
+      animate();
+    };
+  </script>
+</body>
+</html>

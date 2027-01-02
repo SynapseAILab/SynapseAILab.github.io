@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>資訊安全 期末測驗｜駭客終端實戰系統 (CYBERSEC TERMINAL)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            void: '#030a06',
+            panel: '#050d09',
+            hkGreen: '#00ff66',
+            hkCyan: '#00e5ff',
+            hkAmber: '#ffb800',
+            hkRed: '#ff3355',
+          },
+          fontFamily: {
+            mono: ['"JetBrains Mono"', '"Fira Code"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+            sans: ['"Noto Sans TC"', '"JetBrains Mono"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-void: #030a06;
+      --bg-panel: #050d09;
+      --hk-green: #00ff66;
+      --hk-cyan: #00e5ff;
+      --hk-amber: #ffb800;
+      --hk-red: #ff3355;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-void);
+      color: #d6ffe5;
+      font-family: 'Noto Sans TC', 'JetBrains Mono', monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Matrix 數位雨背景畫布 */
+    #matrix-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.34;
+    }
+
+    /* 極細微 CRT 掃描線與螢幕邊緣光暈 */
+    .crt-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(0, 0, 0, 0) 0px,
+          rgba(0, 0, 0, 0) 2px,
+          rgba(0, 255, 102, 0.03) 3px,
+          rgba(0, 0, 0, 0.16) 4px
+        );
+      box-shadow: inset 0 0 110px rgba(0, 0, 0, 0.85);
+    }
+
+    /* 終端機面板 */
+    .term-card {
+      background: rgba(5, 13, 9, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(0, 255, 102, 0.28);
+      box-shadow: 0 0 24px rgba(0, 255, 102, 0.08), inset 0 0 12px rgba(0, 255, 102, 0.04);
+    }
+
+    .term-card-subtle {
+      background: rgba(3, 10, 6, 0.78);
+      border: 1px solid rgba(0, 255, 102, 0.16);
+    }
+
+    /* 發光標題與按鈕 */
+    .glow-green {
+      text-shadow: 0 0 12px rgba(0, 255, 102, 0.55);
+    }
+    .glow-red {
+      text-shadow: 0 0 10px rgba(255, 51, 85, 0.6);
+    }
+
+    .btn-hack {
+      background: linear-gradient(135deg, rgba(0, 255, 102, 0.16), rgba(0, 229, 255, 0.12));
+      border: 1px solid var(--hk-green);
+      color: var(--hk-green);
+      font-family: 'JetBrains Mono', 'Noto Sans TC', monospace;
+      box-shadow: 0 0 18px rgba(0, 255, 102, 0.2);
+      transition: all 0.2s ease;
+    }
+    .btn-hack:hover:not(:disabled) {
+      background: var(--hk-green);
+      color: #020804;
+      box-shadow: 0 0 26px rgba(0, 255, 102, 0.55);
+      transform: translateY(-1px);
+    }
+
+    /* 選項按鈕 */
+    .opt-cmd {
+      background: rgba(4, 15, 9, 0.85);
+      border: 1px solid rgba(0, 255, 102, 0.22);
+      transition: all 0.16s ease;
+    }
+    .opt-cmd:hover:not(:disabled) {
+      border-color: var(--hk-cyan);
+      background: rgba(0, 229, 255, 0.1);
+      transform: translateX(4px);
+    }
+    .opt-cmd.correct {
+      border-color: var(--hk-green);
+      background: rgba(0, 255, 102, 0.18);
+      box-shadow: 0 0 16px rgba(0, 255, 102, 0.3);
+    }
+    .opt-cmd.wrong {
+      border-color: var(--hk-red);
+      background: rgba(255, 51, 85, 0.18);
+      box-shadow: 0 0 16px rgba(255, 51, 85, 0.28);
+    }
+    .opt-cmd.dimmed {
+      opacity: 0.42;
+    }
+
+    /* 閃爍游標與目前節點 */
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .cursor-blink {
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes pulseNode {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(0, 229, 255, 0.7); }
+      50% { box-shadow: 0 0 12px 2px rgba(0, 229, 255, 0.45); }
+    }
+    .node-active {
+      animation: pulseNode 1.4s infinite;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .anim-in { animation: fadeSlide 0.28s ease forwards; }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #030a06; }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 255, 102, 0.35); border-radius: 4px; }
+
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      #matrix-canvas, .crt-overlay, .no-print { display: none !important; }
+      .term-card, .term-card-subtle {
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        color: #0f172a !important;
+      }
+      .print-dark { color: #0f172a !important; }
+      .print-muted { color: #475569 !important; }
+    }
+  </style>
+</head>
+<body class="relative selection:bg-hkGreen/30 selection:text-white">
+  <!-- 背景 Matrix 數位雨 -->
+  <canvas id="matrix-canvas"></canvas>
+  <div class="crt-overlay"></div>
+
+  <!-- 輕量訊息提示（取代 alert） -->
+  <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden no-print">
+    <div id="toast-box" class="term-card rounded-lg px-4 py-2.5 text-sm font-mono flex items-center gap-2 border-hkRed text-hkRed shadow-2xl">
+      <span id="toast-msg">ALERT</span>
+    </div>
+  </div>
+
+  <!-- 主容器 -->
+  <div class="relative z-10 min-h-screen flex flex-col">
+
+    <!-- ==================== 1. 登入畫面（終端機啟動） ==================== -->
+    <section id="screen-login" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+      <div class="w-full max-w-2xl term-card rounded-xl p-5 sm:p-8 anim-in">
+        <!-- 視窗標頭列 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-5 border-b border-hkGreen/25 font-mono text-xs">
+          <div class="flex items-center gap-2 text-hkGreen">
+            <span class="w-2.5 h-2.5 rounded-full bg-hkRed inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-hkAmber inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-hkGreen inline-block"></span>
+            <span class="ml-2 tracking-wider">root@cybersec-terminal:~#</span>
+          </div>
+          <button type="button" id="login-sound-toggle" class="px-2.5 py-1 rounded border border-hkGreen/35 text-hkGreen hover:bg-hkGreen/15 transition cursor-pointer">
+            🔊 SFX: OFF
+          </button>
+        </div>
+
+        <!-- 模擬開機日誌 -->
+        <div class="term-card-subtle rounded-lg p-3 mb-5 font-mono text-[11px] sm:text-xs text-hkGreen/85 space-y-1 leading-relaxed">
+          <div>[BOOT] Loading kernel security modules... <span class="text-hkCyan">OK</span></div>
+          <div>[INIT] Establishing encrypted tunnel (TLS 1.3)... <span class="text-hkCyan">VERIFIED</span></div>
+          <div>[BANK] 25 assessment nodes loaded across 5 domains. <span class="text-hkAmber">SHUFFLE READY</span></div>
+        </div>
+
+        <!-- 主標題 -->
+        <div class="mb-6">
+          <h1 class="text-2xl sm:text-4xl font-black text-hkGreen glow-green tracking-tight mb-1.5">
+            資訊安全 期末測驗
+          </h1>
+          <p class="font-mono text-xs sm:text-sm text-hkCyan tracking-widest uppercase">
+            // CYBERSEC TERMINAL — 駭客終端實戰系統<span class="cursor-blink">_</span>
+          </p>
+        </div>
+
+        <!-- 測驗規格 -->
+        <div class="grid grid-cols-3 gap-2.5 mb-6 font-mono">
+          <div class="term-card-subtle rounded-lg p-3 text-center">
+            <div class="text-[10px] text-slate-400">NODES</div>
+            <div class="text-lg sm:text-xl font-bold text-hkGreen">25 題</div>
+            <div class="text-[10px] text-slate-400">每題 4 分</div>
+          </div>
+          <div class="term-card-subtle rounded-lg p-3 text-center">
+            <div class="text-[10px] text-slate-400">CIPHER</div>
+            <div class="text-lg sm:text-xl font-bold text-hkCyan">雙隨機</div>
+            <div class="text-[10px] text-slate-400">題序+選項</div>
+          </div>
+          <div class="term-card-subtle rounded-lg p-3 text-center">
+            <div class="text-[10px] text-slate-400">MODULES</div>
+            <div class="text-lg sm:text-xl font-bold text-hkAmber">5 領域</div>
+            <div class="text-[10px] text-slate-400">即時監控</div>
+          </div>
+        </div>
+
+        <!-- 考生登入表單 -->
+        <form id="login-form" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="agent-name" class="block text-xs sm:text-sm font-mono text-hkGreen mb-1.5">
+                &gt; 特工代號 / 考生姓名 <span class="text-hkRed">*</span>
+              </label>
+              <input
+                type="text"
+                id="agent-name"
+                placeholder="請輸入真實姓名或代號"
+                autocomplete="name"
+                class="w-full rounded-lg bg-black/75 border border-hkGreen/40 px-3.5 py-2.5 font-mono text-white placeholder-slate-500 focus:outline-none focus:border-hkCyan focus:ring-2 focus:ring-hkCyan/25 transition"
+              />
+              <p id="name-error" class="hidden font-mono text-xs text-hkRed mt-1.5 glow-red">
+                [ERROR] AUTH_REQUIRED: 必須輸入特工代號 / 考生姓名才能啟動測驗！
+              </p>
+            </div>
+            <div>
+              <label for="agent-id" class="block text-xs sm:text-sm font-mono text-hkGreen/80 mb-1.5">
+                &gt; 學號 / 班級 <span class="text-slate-400 text-[11px]">(選填)</span>
+              </label>
+              <input
+                type="text"
+                id="agent-id"
+                placeholder="例：B1120001 / 資安三甲"
+                class="w-full rounded-lg bg-black/75 border border-hkGreen/25 px-3.5 py-2.5 font-mono text-white placeholder-slate-500 focus:outline-none focus:border-hkCyan focus:ring-2 focus:ring-hkCyan/25 transition"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full btn-hack rounded-lg py-3.5 px-5 font-bold text-sm sm:text-base tracking-wider cursor-pointer mt-2"
+          >
+            [ INITIALIZE EXAM // 啟動滲透測驗 ]
+          </button>
+        </form>
+
+        <!-- 領域標籤 -->
+        <div class="mt-5 pt-4 border-t border-hkGreen/15 flex flex-wrap justify-center gap-2 font-mono text-[10px] sm:text-xs text-hkGreen/75">
+          <span>[網路安全與防火牆]</span>
+          <span>[密碼學與加密]</span>
+          <span>[網頁與應用安全]</span>
+          <span>[惡意程式與社工]</span>
+          <span>[系統防護與應變]</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 測驗主介面 ==================== -->
+    <section id="screen-exam" class="hidden flex-1 flex flex-col p-3 sm:p-5 max-w-7xl w-full mx-auto gap-4">
+      <!-- 頂部狀態列 -->
+      <header class="term-card rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 font-mono">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-lg bg-hkGreen/15 border border-hkGreen/50 flex items-center justify-center text-hkGreen font-bold shrink-0">
+            &gt;_
+          </div>
+          <div class="min-w-0">
+            <div class="text-[10px] text-hkGreen/70 tracking-widest">AGENT // 考生資訊</div>
+            <div class="text-sm sm:text-base font-bold text-white truncate">
+              <span id="hud-name">-</span>
+              <span id="hud-id" class="text-xs text-hkCyan ml-1"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div class="term-card-subtle rounded-lg px-2.5 py-1.5 text-center">
+            <div class="text-[9px] text-slate-400">NODE</div>
+            <div id="hud-node" class="text-xs sm:text-sm font-bold text-hkCyan">01/25</div>
+          </div>
+          <div class="term-card-subtle rounded-lg px-2.5 py-1.5 text-center">
+            <div class="text-[9px] text-slate-400">SCORE</div>
+            <div id="hud-score" class="text-xs sm:text-sm font-bold text-hkGreen">0</div>
+          </div>
+          <div class="term-card-subtle rounded-lg px-2.5 py-1.5 text-center">
+            <div class="text-[9px] text-slate-400">INTEGRITY</div>
+            <div id="hud-integrity" class="text-xs sm:text-sm font-bold text-hkAmber">0%</div>
+          </div>
+          <div class="term-card-subtle rounded-lg px-2.5 py-1.5 text-center">
+            <div class="text-[9px] text-slate-400">ELAPSED TIME</div>
+            <div id="hud-timer" class="text-xs sm:text-sm font-bold text-white">00:00</div>
+          </div>
+          <button type="button" id="hud-sound-toggle" class="term-card-subtle rounded-lg px-2.5 py-2 text-xs text-hkGreen hover:bg-hkGreen/15 transition cursor-pointer" title="切換終端機音效">
+            🔊 OFF
+          </button>
+        </div>
+      </header>
+
+      <!-- 主內容雙欄 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 items-start">
+        <!-- 左側：主作答區 -->
+        <main class="lg:col-span-8 term-card rounded-xl p-5 sm:p-7 flex flex-col gap-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 font-mono">
+            <span id="q-module" class="px-3 py-1 rounded bg-hkGreen/15 border border-hkGreen/40 text-hkGreen text-xs font-bold">
+              [MODULE: 載入中]
+            </span>
+            <span class="hidden sm:inline text-[11px] text-slate-400">
+              SHORTCUT: <kbd class="px-1.5 py-0.5 rounded bg-black border border-hkGreen/30 text-hkGreen">1-4</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-black border border-hkGreen/30 text-hkGreen">A-D</kbd> 作答｜<kbd class="px-1.5 py-0.5 rounded bg-black border border-hkGreen/30 text-hkGreen">Enter</kbd> 下一題
+            </span>
+          </div>
+
+          <div class="space-y-1.5">
+            <div id="q-code" class="font-mono text-xs text-hkCyan tracking-wider">&gt; EXECUTING NODE_01 ...</div>
+            <h2 id="q-text" class="text-base sm:text-xl font-bold text-white leading-relaxed">
+              正在讀取題目...
+            </h2>
+          </div>
+
+          <!-- 選項清單 -->
+          <div id="options-list" class="flex flex-col gap-3">
+            <!-- JS 動態生成 -->
+          </div>
+
+          <!-- 作答反饋區 -->
+          <div id="feedback-panel" class="hidden rounded-lg p-4 border font-mono anim-in">
+            <div id="feedback-badge" class="text-sm sm:text-base font-bold mb-1.5">[ACCESS GRANTED]</div>
+            <p id="feedback-exp" class="font-sans text-sm text-slate-200 leading-relaxed"></p>
+          </div>
+
+          <!-- 底部操作列 -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-hkGreen/15">
+            <div id="q-hint" class="font-mono text-xs text-slate-400">
+              &gt; 等待指令輸入 (Select payload 1-4)...
+            </div>
+            <button
+              type="button"
+              id="btn-next"
+              disabled
+              class="btn-hack rounded-lg px-5 py-2.5 text-sm font-bold disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            >
+              <span id="btn-next-text">[ NEXT NODE &gt;&gt; ]</span>
+            </button>
+          </div>
+        </main>
+
+        <!-- 右側：威脅監控與分析面板 -->
+        <aside class="lg:col-span-4 flex flex-col gap-3.5">
+          <!-- 環形破解進度 -->
+          <div class="term-card rounded-xl p-4">
+            <div class="flex items-center justify-between font-mono text-[11px] text-hkGreen mb-2.5">
+              <span>// CRACKING PROGRESS</span>
+              <span id="side-ratio">0 / 25</span>
+            </div>
+            <div class="flex items-center gap-4">
+              <svg class="w-18 h-18 w-[72px] h-[72px] shrink-0 -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(0,255,102,0.12)" stroke-width="10" />
+                <circle id="progress-ring" cx="50" cy="50" r="40" fill="none" stroke="#00ff66" stroke-width="10"
+                  stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2"
+                  style="transition: stroke-dashoffset 0.35s ease;" />
+              </svg>
+              <div class="flex-1 font-mono space-y-1.5">
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-400">完成率</span>
+                  <span id="side-pct" class="font-bold text-hkGreen">0%</span>
+                </div>
+                <div class="w-full h-2 bg-black rounded-full overflow-hidden border border-hkGreen/20">
+                  <div id="side-bar" class="h-full bg-gradient-to-r from-hkGreen to-hkCyan transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[11px]">
+                  <span class="text-hkGreen">OK: <span id="side-ok">0</span></span>
+                  <span class="text-hkRed">ERR: <span id="side-err">0</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 即時系統完整度折線趨勢圖 (SVG) -->
+          <div class="term-card rounded-xl p-4">
+            <div class="flex items-center justify-between font-mono text-[11px] text-hkCyan mb-2">
+              <span>// INTEGRITY TREND</span>
+              <span class="text-[10px] text-slate-400">LIVE</span>
+            </div>
+            <div class="w-full h-24 bg-black/70 rounded-lg border border-hkGreen/15 p-1.5">
+              <svg id="trend-svg" class="w-full h-full" viewBox="0 0 260 85" preserveAspectRatio="none">
+                <line x1="0" y1="21" x2="260" y2="21" stroke="rgba(0,255,102,0.12)" stroke-dasharray="3 3" />
+                <line x1="0" y1="42" x2="260" y2="42" stroke="rgba(0,255,102,0.12)" stroke-dasharray="3 3" />
+                <line x1="0" y1="63" x2="260" y2="63" stroke="rgba(0,255,102,0.12)" stroke-dasharray="3 3" />
+                <path id="trend-area" d="" fill="rgba(0, 255, 102, 0.14)" />
+                <path id="trend-line" d="" fill="none" stroke="#00ff66" stroke-width="2" stroke-linejoin="round" />
+                <g id="trend-dots"></g>
+                <text id="trend-empty" x="130" y="47" text-anchor="middle" fill="#4b6b58" font-size="10" font-family="JetBrains Mono">AWAITING DATA STREAM...</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 5 大資安領域防禦率 -->
+          <div class="term-card rounded-xl p-4">
+            <div class="font-mono text-[11px] text-hkGreen mb-2.5">// DOMAIN DEFENSE RATE</div>
+            <div id="side-domains" class="space-y-2 text-[11px]"></div>
+          </div>
+
+          <!-- 25 題節點狀態矩陣 -->
+          <div class="term-card rounded-xl p-4">
+            <div class="flex items-center justify-between font-mono text-[11px] text-hkGreen mb-2">
+              <span>// NODE MATRIX (25)</span>
+              <span class="text-[9px] text-slate-400">綠對 / 紅錯 / 青當前</span>
+            </div>
+            <div id="node-matrix" class="grid grid-cols-5 gap-1.5 font-mono"></div>
+          </div>
+
+          <!-- 即時安全事件日誌 -->
+          <div class="term-card rounded-xl p-3.5">
+            <div class="font-mono text-[11px] text-hkAmber mb-1.5">// SYSTEM EVENT LOG</div>
+            <div id="sys-log" class="bg-black/80 border border-hkGreen/15 rounded-lg p-2 h-24 overflow-y-auto font-mono text-[10px] space-y-1 text-slate-300">
+              <div class="text-hkCyan">[INIT] Terminal monitoring active.</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 期末診斷報告（結算畫面） ==================== -->
+    <section id="screen-result" class="hidden flex-1 p-3 sm:p-6 max-w-6xl w-full mx-auto">
+      <div class="term-card rounded-xl p-5 sm:p-8 anim-in space-y-6">
+        <!-- 報告標題與等級徽章 -->
+        <div class="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-hkGreen/25">
+          <div>
+            <div class="font-mono text-xs text-hkGreen tracking-widest mb-1">
+              // FINAL SECURITY AUDIT REPORT
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white print-dark">
+              資訊安全 期末診斷報告
+            </h2>
+            <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs sm:text-sm text-slate-300 print-muted">
+              <span>AGENT: <strong id="res-name" class="text-hkGreen print-dark">-</strong></span>
+              <span>ID: <strong id="res-id" class="text-hkCyan print-dark">-</strong></span>
+              <span>TIME: <strong id="res-date" class="text-white print-dark">-</strong></span>
+            </div>
+          </div>
+          <div class="rounded-xl px-5 py-3 bg-black/75 border border-hkGreen/50 text-center min-w-[140px]">
+            <div class="font-mono text-[10px] text-slate-400">CLEARANCE RANK</div>
+            <div id="res-rank" class="font-mono text-4xl font-black text-hkGreen glow-green">S</div>
+            <div id="res-rank-title" class="font-mono text-xs text-hkCyan mt-0.5">零信任大師</div>
+          </div>
+        </div>
+
+        <!-- 關鍵分數指標 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+          <div class="term-card-subtle rounded-lg p-4 text-center">
+            <div class="text-[11px] text-slate-400 mb-1">SCORE</div>
+            <div id="res-score" class="text-2xl sm:text-3xl font-bold text-hkGreen">0</div>
+            <div class="text-[10px] text-slate-400">/ 100 分</div>
+          </div>
+          <div class="term-card-subtle rounded-lg p-4 text-center">
+            <div class="text-[11px] text-slate-400 mb-1">VERIFIED NODES</div>
+            <div id="res-correct" class="text-2xl sm:text-3xl font-bold text-hkCyan">0/25</div>
+            <div class="text-[10px] text-slate-400">答對題數</div>
+          </div>
+          <div class="term-card-subtle rounded-lg p-4 text-center">
+            <div class="text-[11px] text-slate-400 mb-1">INTEGRITY</div>
+            <div id="res-acc" class="text-2xl sm:text-3xl font-bold text-hkAmber">0%</div>
+            <div class="text-[10px] text-slate-400">防禦完整率</div>
+          </div>
+          <div class="term-card-subtle rounded-lg p-4 text-center">
+            <div class="text-[11px] text-slate-400 mb-1">ELAPSED TIME</div>
+            <div id="res-time" class="text-2xl sm:text-3xl font-bold text-white print-dark">00:00</div>
+            <div class="text-[10px] text-slate-400">MM:SS</div>
+          </div>
+        </div>
+
+        <!-- 領域分析 + 評語與按鈕 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="term-card-subtle rounded-xl p-5">
+            <h3 class="font-mono text-sm font-bold text-hkGreen mb-4">// 5 大領域防禦力分析</h3>
+            <div id="res-domains" class="space-y-3.5"></div>
+          </div>
+
+          <div class="term-card-subtle rounded-xl p-5 flex flex-col justify-between gap-4">
+            <div>
+              <h3 class="font-mono text-sm font-bold text-hkCyan mb-2">// AUDIT SUMMARY</h3>
+              <p id="res-summary" class="text-sm text-slate-200 print-dark leading-relaxed"></p>
+            </div>
+            <div class="flex flex-wrap gap-2.5 no-print font-mono">
+              <button type="button" onclick="window.print()" class="flex-1 min-w-[140px] rounded-lg px-4 py-2.5 text-xs sm:text-sm font-bold bg-slate-900 hover:bg-slate-800 border border-hkCyan/40 text-hkCyan transition cursor-pointer">
+                列印 / 存為 PDF 報告
+              </button>
+              <button type="button" id="btn-csv" class="flex-1 min-w-[140px] rounded-lg px-4 py-2.5 text-xs sm:text-sm font-bold bg-hkGreen/15 hover:bg-hkGreen/25 border border-hkGreen/50 text-hkGreen transition cursor-pointer">
+                匯出 CSV 成績單
+              </button>
+              <button type="button" id="btn-rerun" class="w-full btn-hack rounded-lg px-4 py-3 text-sm font-bold cursor-pointer">
+                [ RE-RUN // 重新洗牌挑戰 ]
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 完整作答紀錄檢視 -->
+        <div class="pt-5 border-t border-hkGreen/20">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h3 class="font-mono text-sm sm:text-base font-bold text-white print-dark">
+              // 作答節點稽核明細
+            </h3>
+            <div class="flex gap-2 font-mono no-print">
+              <button type="button" id="filter-err" class="px-3 py-1.5 rounded text-xs font-bold bg-hkRed/20 text-hkRed border border-hkRed/50 cursor-pointer">
+                僅看錯誤節點
+              </button>
+              <button type="button" id="filter-all" class="px-3 py-1.5 rounded text-xs font-bold bg-black text-slate-300 border border-white/20 cursor-pointer">
+                全部顯示
+              </button>
+            </div>
+          </div>
+          <div id="review-container" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 題庫：25 題繁體中文資訊安全實務（5 大領域各 5 題）
+    // =========================================================================
+    const DOMAINS = [
+      '網路安全與防火牆',
+      '密碼學與加密技術',
+      '網頁與應用程式安全',
+      '惡意程式與社會工程',
+      '系統防護與事件應變'
+    ];
+
+    const QUESTION_BANK = [
+      // 1. 網路安全與防火牆 (5題)
+      {
+        domain: '網路安全與防火牆',
+        question: '下列哪一項最符合「零信任架構（Zero Trust Architecture）」的核心原則？',
+        options: [
+          '永不預設信任，無論內部或外部連線皆須持續驗證身分與最小權限',
+          '只要連線來自公司內部區域網路（LAN），就無條件給予所有系統權限',
+          '完全關閉所有防火牆規則以提升內部傳輸速度',
+          '只需要每年更換一次 Wi-Fi 密碼即可確保完全安全'
+        ],
+        answer: 0,
+        explanation: '零信任的核心理念是「Never Trust, Always Verify（永不信任、持續驗證）」，打破傳統依賴內外網邊界的信任假設。'
+      },
+      {
+        domain: '網路安全與防火牆',
+        question: '入侵偵測系統（IDS）與入侵防禦系統（IPS）最主要的差異是什麼？',
+        options: [
+          'IDS 主要負責被動偵測與發出告警；IPS 則串接在流量路徑上可主動阻斷惡意封包',
+          'IDS 只能防禦無線網路，IPS 只能防禦有線網路',
+          'IPS 不會產生任何日誌紀錄，IDS 則會自動修補作業系統漏洞',
+          '兩者功能完全相同，只是不同廠商的行銷名稱'
+        ],
+        answer: 0,
+        explanation: 'IDS（Intrusion Detection System）採旁路監聽與告警；IPS（Intrusion Prevention System）採線上串接，可在偵測到威脅時即時攔截。'
+      },
+      {
+        domain: '網路安全與防火牆',
+        question: '當大量受感染的僵屍網路（Botnet）同時對目標網站發送海量請求，導致正常使用者無法連線時，這種攻擊稱為？',
+        options: [
+          '分散式阻斷服務攻擊（DDoS）',
+          'SQL 資料隱碼攻擊（SQL Injection）',
+          '跨站腳本攻擊（XSS）',
+          '中間人憑證偽造（ARP Spoofing）'
+        ],
+        answer: 0,
+        explanation: 'DDoS（Distributed Denial of Service）利用大量分散來源耗盡目標的頻寬、CPU 或連線數資源，使合法服務中斷。'
+      },
+      {
+        domain: '網路安全與防火牆',
+        question: '在遠端辦公情境中，企業常要求員工先透過 VPN（虛擬私人網路）連線才能存取內部系統，其最主要提供的安全機制為何？',
+        options: [
+          '在公用網路上建立加密傳輸隧道，保護連線機密性與驗證存取來源',
+          '自動清除員工電腦裡的所有瀏覽器歷史紀錄',
+          '保證員工電腦絕對不會感染任何勒索軟體',
+          '將網頁伺服器升級為實體隔離的單機系統'
+        ],
+        answer: 0,
+        explanation: 'VPN 透過加密協定（如 IPsec、WireGuard、OpenVPN）在不可信任的網際網路上建立安全的加密通道。'
+      },
+      {
+        domain: '網路安全與防火牆',
+        question: '在標準 TCP/IP 網路通訊中，HTTPS（加密網頁傳輸）預設使用的通訊埠（Port）編號是多少？',
+        options: [
+          '443',
+          '80',
+          '22',
+          '21'
+        ],
+        answer: 0,
+        explanation: '常見預設 Port：HTTP 為 80、HTTPS 為 443、SSH 為 22、FTP 控制連線為 21。'
+      },
+
+      // 2. 密碼學與加密技術 (5題)
+      {
+        domain: '密碼學與加密技術',
+        question: '關於對稱式加密（如 AES）與非對稱式加密（如 RSA），下列敘述何者正確？',
+        options: [
+          'AES 加解密使用同一把金鑰且速度較快；RSA 使用公私鑰配對且適合用於金鑰交換與數位簽章',
+          'RSA 的運算速度遠快於 AES，因此常用來直接加密整顆硬碟的檔案',
+          'AES 使用公鑰加密、私鑰解密，且不需要保護金鑰',
+          '非對稱式加密只需一把共同金鑰即可運作'
+        ],
+        answer: 0,
+        explanation: '實務上（如 TLS）常採混合式架構：先用非對稱加密安全交換金鑰，再用高速的對稱加密（如 AES）保護大量傳輸資料。'
+      },
+      {
+        domain: '密碼學與加密技術',
+        question: '密碼學雜湊函數（如 SHA-256）最核心的特性是什麼？',
+        options: [
+          '單向不可逆、固定輸出長度，且具備抗碰撞性與雪崩效應',
+          '可以隨時透過同一把金鑰將雜湊值完整還原成明文',
+          '輸出長度會隨著輸入檔案大小而線性變長',
+          '即使輸入內容改變一個字元，輸出的雜湊值也幾乎不會改變'
+        ],
+        answer: 0,
+        explanation: '雜湊（Hash）是單向運算，用來驗證資料完整性（Integrity）與安全存放密碼摘要，無法直接逆向解密。'
+      },
+      {
+        domain: '密碼學與加密技術',
+        question: '在資料庫儲存使用者密碼雜湊時，加入隨機「鹽值（Salt）」的最主要目的是什麼？',
+        options: [
+          '防止相同密碼產生相同雜湊值，並有效抵禦彩虹表（Rainbow Table）預先計算攻擊',
+          '讓管理員可以隨時反查使用者的明文密碼',
+          '縮短密碼雜湊的字串長度以節省磁碟空間',
+          '讓使用者登入時不需要輸入密碼即可直接通過驗證'
+        ],
+        answer: 0,
+        explanation: '每位使用者搭配唯一的隨機 Salt，即使兩人設定相同密碼，資料庫中的雜湊值也會完全不同，讓彩虹表失效。'
+      },
+      {
+        domain: '密碼學與加密技術',
+        question: '「數位簽章（Digital Signature）」的主要安全功能不包括下列哪一項？',
+        options: [
+          '將文件內容隱藏使任何人都無法閱讀明文（機密性）',
+          '確認發送者身分真實性（鑑別性）',
+          '確保文件傳輸過程中未被竄改（完整性）',
+          '防止發送者事後否認曾簽署過該份文件（不可否認性）'
+        ],
+        answer: 0,
+        explanation: '數位簽章提供鑑別性、完整性與不可否認性；若要保護內容不被第三方看見（機密性），仍需另外進行「加密」。'
+      },
+      {
+        domain: '密碼學與加密技術',
+        question: '在 PKI（公開金鑰基礎設施）與 TLS 憑證機制中，受信任的憑證授權中心（CA）最主要的職責是？',
+        options: [
+          '驗證網站或實體身分後核發並簽署數位憑證，讓瀏覽器信任其公鑰真實性',
+          '代為保存所有網站使用者的登入密碼',
+          '每天自動幫所有企業備份資料庫',
+          '負責將所有網際網路流量導向單一伺服器'
+        ],
+        answer: 0,
+        explanation: 'CA（Certificate Authority）扮演信任第三方角色，透過數位簽章證明某把公鑰確實屬於宣稱的網域名稱或組織。'
+      },
+
+      // 3. 網頁與應用程式安全 (5題)
+      {
+        domain: '網頁與應用程式安全',
+        question: '防禦「SQL 資料隱碼攻擊（SQL Injection）」最有效且根本的開發實務為何？',
+        options: [
+          '使用參數化查詢（Parameterized Queries / Prepared Statements）分離指令與資料',
+          '只在前端 JavaScript 限制輸入框的最大字數',
+          '將資料庫密碼寫在網頁 HTML 註解裡面',
+          '把錯誤訊息完整顯示在網頁上提醒使用者'
+        ],
+        answer: 0,
+        explanation: '參數化查詢會將使用者輸入視為純粹的「資料」而非可執行的 SQL 語法，從根本杜絕 SQL Injection。'
+      },
+      {
+        domain: '網頁與應用程式安全',
+        question: '跨站腳本攻擊（XSS, Cross-Site Scripting）的主要成因與危害為何？',
+        options: [
+          '未對使用者輸入進行適當輸出編碼與過濾，導致惡意 JavaScript 在其他受害者瀏覽器中執行',
+          '駭客直接拔除機房伺服器電源線造成斷電',
+          '電子郵件系統自動將附檔轉存為純文字格式',
+          '作業系統未設定螢幕保護程式自動鎖定'
+        ],
+        answer: 0,
+        explanation: 'XSS 可用來竊取 Session Cookie、竄改網頁畫面或偽造使用者操作，防禦重點在於輸出編碼（Output Encoding）與 CSP 政策。'
+      },
+      {
+        domain: '網頁與應用程式安全',
+        question: '為了防範「跨站請求偽造（CSRF）」攻擊，下列哪一項防禦措施最為標準且有效？',
+        options: [
+          '驗證隨機生成的 CSRF Token，並為 Cookie 設定適當的 SameSite 屬性',
+          '將所有 POST 表單改成 GET 請求並在網址帶密碼',
+          '允許任何外部網站跨網域存取所有敏感 API（CORS: *）',
+          '停用瀏覽器的 HTTPS 加密連線功能'
+        ],
+        answer: 0,
+        explanation: 'CSRF 利用使用者已登入的瀏覽器憑證發送未經授權請求；透過不可預測的 CSRF Token 與 SameSite Cookie 可有效阻斷。'
+      },
+      {
+        domain: '網頁與應用程式安全',
+        question: '在保護登入狀態 Cookie（Session Cookie）免於被前端 JavaScript 讀取竊取時，應該啟用哪一個屬性？',
+        options: [
+          'HttpOnly',
+          'AutoPlay',
+          'ContentEditable',
+          'SpellCheck'
+        ],
+        answer: 0,
+        explanation: '設定 `HttpOnly` 後，瀏覽器會禁止 JavaScript 透過 `document.cookie` 存取該 Cookie，大幅降低 XSS 竊取 Session 的風險。'
+      },
+      {
+        domain: '網頁與應用程式安全',
+        question: 'JWT（JSON Web Token）由 Header、Payload、Signature 三部分組成，關於其中的 Payload（負載），下列敘述何者正確？',
+        options: [
+          'Payload 僅經過 Base64URL 編碼而非加密，因此不應存放密碼等機密敏感資料',
+          'Payload 預設已經使用最高強度的 AES-256 加密，任何人皆無法解碼查看',
+          'Signature 可以省略不驗證，系統依然保證安全',
+          'JWT 永遠不會過期，也不需要任何簽章金鑰'
+        ],
+        answer: 0,
+        explanation: '標準 JWS 格式的 JWT 只具備簽章防竄改能力，Payload 任何人都能以 Base64URL 直接解碼閱讀，因此切勿放入明文機密。'
+      },
+
+      // 4. 惡意程式與社會工程 (5題)
+      {
+        domain: '惡意程式與社會工程',
+        question: '「魚叉式釣魚（Spear Phishing）」與一般大量群發的釣魚郵件最主要的差異為何？',
+        options: [
+          '針對特定組織或個人進行事前情報蒐集，量身打造高度逼真的誘餌訊息',
+          '只會在週末半夜寄送純亂碼的空白信件',
+          '只透過傳統紙本信件寄送，完全不使用網路',
+          '會明確在信件標題標註「這是駭客測試信」'
+        ],
+        answer: 0,
+        explanation: '魚叉式釣魚屬於高度客製化的社會工程攻擊，常偽冒主管、人資或合作廠商以大幅提高受害者點選惡意連結或附件的機率。'
+      },
+      {
+        domain: '惡意程式與社會工程',
+        question: '當電腦不幸感染「勒索軟體（Ransomware）」時，下列哪一項處理方式最正確？',
+        options: [
+          '立即中斷該機器的網路連線以防止橫向擴散，保留現場證據並啟動離線備份還原',
+          '立刻支付高額贖金給攻擊者並繼續正常連接公司內網',
+          '把受感染的資料夾全部寄給同事請他們幫忙打開看看',
+          '重新整理瀏覽器網頁並假裝沒有發生任何事'
+        ],
+        answer: 0,
+        explanation: '斷網隔離可阻止勒索軟體繼續加密共用磁碟與其他主機，同時應通報資安事件應變團隊，優先以乾淨的離線備份進行復原。'
+      },
+      {
+        domain: '惡意程式與社會工程',
+        question: '資安新聞常提到的「零時差漏洞（Zero-Day Vulnerability）」是指什麼？',
+        options: [
+          '軟體廠商尚未察覺或尚未釋出修補程式，就已被發現甚至遭到利用的漏洞',
+          '每年 1 月 1 日午夜 0 時才會發作的電腦病毒',
+          '已經公開修補超過五年以上的舊系統弱點',
+          '只要把電腦時鐘調慢一天就能自動免疫的漏洞'
+        ],
+        answer: 0,
+        explanation: '因為廠商「修補準備時間為零天（Zero Day）」，這類漏洞風險極高，通常需要透過行為偵測、虛擬修補與最小權限降低衝擊。'
+      },
+      {
+        domain: '惡意程式與社會工程',
+        question: '下列哪一種惡意程式最常偽裝成「免費破解軟體」或「正常工具」，誘導使用者自行下載執行後在背景開啟後門？',
+        options: [
+          '特洛伊木馬（Trojan Horse）',
+          '網路蠕蟲（Worm）',
+          '防毒特徵碼（Signature）',
+          '系統更新檔（Patch）'
+        ],
+        answer: 0,
+        explanation: '木馬程式不會像蠕蟲一樣主動自我複製擴散，而是仰賴偽裝成合法檔案或實用工具，誘騙使用者執行。'
+      },
+      {
+        domain: '惡意程式與社會工程',
+        question: '收到一封自稱銀行風控中心的電子郵件，聲稱「您的帳戶異常將於 1 小時內凍結，請立即點選以下連結輸入帳密驗證」，最安全的驗證做法為何？',
+        options: [
+          '不點擊信中連結，改透過官方 App 或自行輸入官方網址／撥打官方客服電話確認',
+          '先點進去輸入一次帳號密碼看看網站像不像真的',
+          '直接回覆該封電子郵件並附上身分證正反面照片',
+          '將該信件轉寄給所有親友請大家幫忙點開測試'
+        ],
+        answer: 0,
+        explanation: '釣魚郵件最常利用「製造緊急恐慌」促使人忽略查證；永遠應透過獨立的「官方可信管道」進行二次確認。'
+      },
+
+      // 5. 系統防護與事件應變 (5題)
+      {
+        domain: '系統防護與事件應變',
+        question: '「最小權限原則（Principle of Least Privilege, PoLP）」的正確實務概念為何？',
+        options: [
+          '只賦予使用者與應用程式完成其必要工作所需的「最少」存取權限',
+          '為了方便開發與維護，所有員工帳號預設都給予最高系統管理員（Admin/Root）權限',
+          '禁止任何人員存取所有系統，即使工作上有正當需求',
+          '將所有帳號的密碼統一設定為相同字串方便記憶'
+        ],
+        answer: 0,
+        explanation: '最小權限能有效限制攻擊半徑（Blast Radius），即使單一帳號或服務遭駭，攻擊者也難以直接橫向接管整個系統。'
+      },
+      {
+        domain: '系統防護與事件應變',
+        question: '多重要素驗證（MFA, Multi-Factor Authentication）通常要求結合下列哪些類型的驗證要素？',
+        options: [
+          '你所知道的（如密碼）、你所擁有的（如手機 OTP/硬體金鑰）、你所具備的（如指紋/臉部特徵）其中兩種以上',
+          '輸入兩次相同的英文字母密碼即可視為 MFA',
+          '在同一個網站同時設定兩個不同顏色的個人頭像',
+          '只需提供自己的出生年月日與電子郵件地址'
+        ],
+        answer: 0,
+        explanation: 'MFA 必須跨「不同類別」的驗證要素（知識、持有物、生物特徵），即使密碼外洩，攻擊者仍無法單獨突破第二道防線。'
+      },
+      {
+        domain: '系統防護與事件應變',
+        question: '在資料備份實務中，廣為採納的「備份 3-2-1 原則」代表什麼？',
+        options: [
+          '保留 3 份資料副本、存放在 2 種不同儲存媒體、其中至少 1 份存放於異地或離線環境',
+          '每 3 年備份 2 次，每次只保留 1 個星期的紀錄',
+          '只備份 3% 的資料、壓縮 2 次、並交由 1 位員工私下保管',
+          '在同一個磁碟槽建立 3 個資料夾並命名為 3-2-1'
+        ],
+        answer: 0,
+        explanation: '3-2-1 原則（特別是加入離線/不可變備份）是對抗硬體故障、天災與勒索軟體破壞最可靠的最後防線。'
+      },
+      {
+        domain: '系統防護與事件應變',
+        question: '企業資安監控中心（SOC）常建置 SIEM（安全資訊與事件管理系統），其最核心的用途為何？',
+        options: [
+          '集中收集、關聯分析來自防火牆、伺服器與端點的日誌，及早偵測異常威脅並觸發告警',
+          '取代所有工程師自動撰寫商業網站前端程式碼',
+          '提供員工內部即時通訊與視訊會議功能',
+          '用來提升辦公室印表機的列印解析度'
+        ],
+        answer: 0,
+        explanation: 'SIEM 能把分散在各處的雜訊日誌進行正規化與關聯分析，協助藍隊快速發現隱蔽的多階段入侵行為。'
+      },
+      {
+        domain: '系統防護與事件應變',
+        question: '在企業資安演練中，「紅隊（Red Team）」與「藍隊（Blue Team）」的主要分工分別為何？',
+        options: [
+          '紅隊模擬真實駭客發動滲透攻擊以檢驗防禦盲點；藍隊負責監控、偵測、防禦與事件應變',
+          '紅隊負責撰寫網頁美術排版；藍隊負責處理公司會計薪資',
+          '兩隊皆負責對外部未知企業發動未經授權的攻擊',
+          '紅隊只負責購買硬體伺服器；藍隊只負責接網路線'
+        ],
+        answer: 0,
+        explanation: '紅藍隊對抗（Purple Teaming 則是雙邊協作）能透過實戰演練持續強化組織的偵測覆蓋率與應變速度。'
+      }
+    ];
+
+    // =========================================================================
+    // 2. Fisher-Yates 洗牌演算法
+    // =========================================================================
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // =========================================================================
+    // 3. Web Audio API 合成終端機音效（免外部音檔）
+    // =========================================================================
+    let soundEnabled = false;
+    let audioCtx = null;
+
+    function playTone(freq, duration = 0.08, type = 'square', gainVal = 0.04) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) { /* 靜默忽略瀏覽器音訊限制 */ }
+    }
+
+    function sfxClick() { playTone(880, 0.04, 'square', 0.025); }
+    function sfxGrant() {
+      playTone(660, 0.08, 'triangle', 0.05);
+      setTimeout(() => playTone(990, 0.14, 'triangle', 0.05), 70);
+    }
+    function sfxBreach() {
+      playTone(220, 0.14, 'sawtooth', 0.05);
+      setTimeout(() => playTone(160, 0.2, 'sawtooth', 0.05), 110);
+    }
+
+    function updateSoundButtons() {
+      const loginBtn = el('login-sound-toggle');
+      const hudBtn = el('hud-sound-toggle');
+      if (soundEnabled) {
+        loginBtn.textContent = '🔊 SFX: ON';
+        hudBtn.textContent = '🔊 ON';
+      } else {
+        loginBtn.textContent = '🔇 SFX: OFF';
+        hudBtn.textContent = '🔇 OFF';
+      }
+    }
+
+    // =========================================================================
+    // 4. 狀態管理與輔助函式
+    // =========================================================================
+    const el = (id) => document.getElementById(id);
+
+    const state = {
+      name: '',
+      id: '',
+      questions: [],
+      currentIdx: 0,
+      answers: [],
+      answered: false,
+      seconds: 0,
+      timerId: null,
+      reviewFilter: 'err'
+    };
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function showToast(msg, isErr = true) {
+      const t = el('toast');
+      const b = el('toast-box');
+      el('toast-msg').textContent = msg;
+      b.className = `term-card rounded-lg px-4 py-2.5 text-xs sm:text-sm font-mono flex items-center gap-2 shadow-2xl ${isErr ? 'border-hkRed text-hkRed' : 'border-hkGreen text-hkGreen'}`;
+      t.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    function addLog(text, colorClass = 'text-slate-300') {
+      const log = el('sys-log');
+      const line = document.createElement('div');
+      line.className = colorClass;
+      line.textContent = text;
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    // =========================================================================
+    // 5. Matrix 數位雨背景 Canvas
+    // =========================================================================
+    function initMatrixRain() {
+      const canvas = el('matrix-canvas');
+      const ctx = canvas.getContext('2d');
+      const chars = '01ABCDEF0123456789';
+      const fontSize = 14;
+      let columns = 0;
+      let drops = [];
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        columns = Math.floor(canvas.width / fontSize);
+        drops = Array.from({ length: columns }, () => Math.random() * -40);
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      function draw() {
+        ctx.fillStyle = 'rgba(3, 10, 6, 0.08)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.font = `${fontSize}px "JetBrains Mono", monospace`;
+
+        for (let i = 0; i < drops.length; i++) {
+          const text = chars[Math.floor(Math.random() * chars.length)];
+          const x = i * fontSize;
+          const y = drops[i] * fontSize;
+          ctx.fillStyle = Math.random() > 0.94 ? '#00e5ff' : '#00ff66';
+          ctx.fillText(text, x, y);
+
+          if (y > canvas.height && Math.random() > 0.975) {
+            drops[i] = 0;
+          }
+          drops[i] += 0.65;
+        }
+      }
+      setInterval(draw, 55);
+    }
+
+    // =========================================================================
+    // 6. 測驗核心流程（雙重隨機洗牌）
+    // =========================================================================
+    function startExam() {
+      // 1) 打亂 25 題題目順序
+      const shuffled = shuffle(QUESTION_BANK).map((q) => {
+        // 2) 打亂每題 4 個選項順序並重新計算正確索引
+        const opts = shuffle(q.options.map((text, idx) => ({ text, ok: idx === q.answer })));
+        return {
+          domain: q.domain,
+          question: q.question,
+          options: opts.map((o) => o.text),
+          answer: opts.findIndex((o) => o.ok),
+          explanation: q.explanation
+        };
+      });
+
+      state.questions = shuffled;
+      state.currentIdx = 0;
+      state.answers = [];
+      state.answered = false;
+      state.seconds = 0;
+
+      el('hud-name').textContent = state.name;
+      el('hud-id').textContent = state.id ? `[${state.id}]` : '';
+      el('sys-log').innerHTML = `<div class="text-hkCyan">[INIT] Agent ${state.name} connected. 25 nodes shuffled.</div>`;
+
+      el('screen-login').classList.add('hidden');
+      el('screen-result').classList.add('hidden');
+      el('screen-exam').classList.remove('hidden');
+
+      clearInterval(state.timerId);
+      el('hud-timer').textContent = '00:00';
+      state.timerId = setInterval(() => {
+        state.seconds++;
+        el('hud-timer').textContent = formatTime(state.seconds);
+      }, 1000);
+
+      buildMatrix();
+      updateSidebar();
+      renderNode();
+    }
+
+    function buildMatrix() {
+      const m = el('node-matrix');
+      m.innerHTML = '';
+      for (let i = 0; i < 25; i++) {
+        const d = document.createElement('div');
+        d.id = `node-cell-${i}`;
+        d.className = 'h-6 rounded bg-black/75 border border-white/10 text-[10px] flex items-center justify-center text-slate-500';
+        d.textContent = String(i + 1).padStart(2, '0');
+        m.appendChild(d);
+      }
+    }
+
+    function renderNode() {
+      const q = state.questions[state.currentIdx];
+      state.answered = false;
+      const numStr = String(state.currentIdx + 1).padStart(2, '0');
+
+      el('hud-node').textContent = `${numStr}/25`;
+      el('q-module').textContent = `[MODULE: ${q.domain}]`;
+      el('q-code').textContent = `> EXECUTING NODE_${numStr} // STATUS: ACTIVE`;
+      el('q-text').textContent = q.question;
+
+      const list = el('options-list');
+      list.innerHTML = '';
+      const labels = ['A', 'B', 'C', 'D'];
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'opt-cmd w-full text-left rounded-lg p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer text-slate-100';
+        btn.innerHTML = `
+          <span class="px-2 py-0.5 rounded bg-black border border-hkGreen/40 font-mono text-xs font-bold text-hkGreen shrink-0 mt-0.5">${labels[idx]}</span>
+          <span class="text-sm sm:text-base leading-snug">${opt}</span>
+        `;
+        btn.addEventListener('click', () => handleAnswer(idx));
+        list.appendChild(btn);
+      });
+
+      el('feedback-panel').classList.add('hidden');
+      el('btn-next').disabled = true;
+      el('btn-next-text').textContent = state.currentIdx === 24 ? '[ GENERATE REPORT >> ]' : '[ NEXT NODE >> ]';
+      el('q-hint').textContent = '> 等待指令輸入 (Select payload 1-4)...';
+
+      // 高亮目前節點
+      for (let i = 0; i < 25; i++) {
+        if (i === state.currentIdx && !state.answers[i]) {
+          el(`node-cell-${i}`).className = 'h-6 rounded bg-hkCyan/20 border border-hkCyan text-[10px] font-bold flex items-center justify-center text-hkCyan node-active';
+        }
+      }
+    }
+
+    function handleAnswer(selectedIdx) {
+      if (state.answered) return;
+      state.answered = true;
+
+      const q = state.questions[state.currentIdx];
+      const ok = selectedIdx === q.answer;
+      const numStr = String(state.currentIdx + 1).padStart(2, '0');
+      state.answers.push({ idx: state.currentIdx, selectedIdx, ok, q });
+
+      const btns = el('options-list').querySelectorAll('button');
+      btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === q.answer) b.classList.add('correct');
+        else if (i === selectedIdx && !ok) b.classList.add('wrong');
+        else b.classList.add('dimmed');
+      });
+
+      const panel = el('feedback-panel');
+      const badge = el('feedback-badge');
+      el('feedback-exp').textContent = q.explanation;
+      panel.classList.remove('hidden');
+
+      const cell = el(`node-cell-${state.currentIdx}`);
+      if (ok) {
+        sfxGrant();
+        panel.className = 'rounded-lg p-4 border border-hkGreen/60 bg-hkGreen/10 font-mono anim-in';
+        badge.className = 'text-sm sm:text-base font-bold mb-1.5 text-hkGreen glow-green';
+        badge.textContent = '[ACCESS GRANTED] // 驗證通過 (+4 分)';
+        cell.className = 'h-6 rounded bg-hkGreen/25 border border-hkGreen text-[10px] font-bold flex items-center justify-center text-hkGreen';
+        addLog(`[OK] NODE ${numStr} verified`, 'text-hkGreen');
+      } else {
+        sfxBreach();
+        const rightLabel = ['A', 'B', 'C', 'D'][q.answer];
+        panel.className = 'rounded-lg p-4 border border-hkRed/60 bg-hkRed/10 font-mono anim-in';
+        badge.className = 'text-sm sm:text-base font-bold mb-1.5 text-hkRed glow-red';
+        badge.textContent = `[BREACH DETECTED] // 防禦失敗｜正確答案：${rightLabel}`;
+        cell.className = 'h-6 rounded bg-hkRed/25 border border-hkRed text-[10px] font-bold flex items-center justify-center text-hkRed';
+        addLog(`[ERR] NODE ${numStr} failed`, 'text-hkRed');
+      }
+
+      el('btn-next').disabled = false;
+      el('q-hint').textContent = state.currentIdx === 24 ? '> 所有節點掃描完畢，請產出診斷報告。' : '> 按 Enter 或點擊按鈕進入下一個節點...';
+      updateSidebar();
+    }
+
+    function updateSidebar() {
+      const totalAns = state.answers.length;
+      const okCount = state.answers.filter((a) => a.ok).length;
+      const errCount = totalAns - okCount;
+      const score = okCount * 4;
+      const integrity = totalAns ? Math.round((okCount / totalAns) * 100) : 0;
+      const pct = Math.round((totalAns / 25) * 100);
+
+      el('hud-score').textContent = score;
+      el('hud-integrity').textContent = `${integrity}%`;
+      el('side-ratio').textContent = `${totalAns} / 25`;
+      el('side-pct').textContent = `${pct}%`;
+      el('side-bar').style.width = `${pct}%`;
+      el('side-ok').textContent = okCount;
+      el('side-err').textContent = errCount;
+      el('progress-ring').style.strokeDashoffset = 251.2 - (251.2 * pct) / 100;
+
+      // 趨勢圖
+      renderTrend();
+
+      // 5 大領域防禦率
+      const dBox = el('side-domains');
+      dBox.innerHTML = '';
+      DOMAINS.forEach((dom) => {
+        const list = state.answers.filter((a) => a.q.domain === dom);
+        const right = list.filter((a) => a.ok).length;
+        const rate = list.length ? Math.round((right / list.length) * 100) : 0;
+        const color = !list.length ? 'bg-slate-600' : rate >= 80 ? 'bg-hkGreen' : rate >= 50 ? 'bg-hkAmber' : 'bg-hkRed';
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex justify-between font-mono mb-0.5">
+            <span class="text-slate-300 truncate pr-2">${dom}</span>
+            <span class="text-slate-400 shrink-0">${right}/${list.length}</span>
+          </div>
+          <div class="w-full h-1.5 bg-black rounded-full overflow-hidden border border-white/10">
+            <div class="h-full ${color} transition-all duration-300" style="width: ${list.length ? rate : 0}%"></div>
+          </div>
+        `;
+        dBox.appendChild(row);
+      });
+    }
+
+    function renderTrend() {
+      const n = state.answers.length;
+      const line = el('trend-line');
+      const area = el('trend-area');
+      const dots = el('trend-dots');
+      const empty = el('trend-empty');
+      dots.innerHTML = '';
+
+      if (!n) {
+        empty.style.display = 'block';
+        line.setAttribute('d', '');
+        area.setAttribute('d', '');
+        return;
+      }
+      empty.style.display = 'none';
+
+      let running = 0;
+      const pts = state.answers.map((a, i) => {
+        if (a.ok) running++;
+        const x = n === 1 ? 130 : 10 + (i / (n - 1)) * 240;
+        const y = 74 - (running / (i + 1)) * 62;
+        return { x, y };
+      });
+      const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      line.setAttribute('d', d);
+      area.setAttribute('d', pts.length > 1 ? `${d} L ${pts[pts.length - 1].x.toFixed(1)} 78 L ${pts[0].x.toFixed(1)} 78 Z` : '');
+
+      pts.forEach((p, i) => {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', p.x.toFixed(1));
+        c.setAttribute('cy', p.y.toFixed(1));
+        c.setAttribute('r', i === pts.length - 1 ? '3.5' : '2');
+        c.setAttribute('fill', state.answers[i].ok ? '#00ff66' : '#ff3355');
+        dots.appendChild(c);
+      });
+    }
+
+    function goNext() {
+      if (!state.answered) return;
+      sfxClick();
+      if (state.currentIdx < 24) {
+        state.currentIdx++;
+        renderNode();
+      } else {
+        showResult();
+      }
+    }
+
+    // =========================================================================
+    // 7. 結算報告
+    // =========================================================================
+    function showResult() {
+      clearInterval(state.timerId);
+      el('screen-exam').classList.add('hidden');
+      el('screen-result').classList.remove('hidden');
+
+      const okCount = state.answers.filter((a) => a.ok).length;
+      const score = okCount * 4;
+      const acc = Math.round((okCount / 25) * 100);
+
+      let rank = 'D', title = '高風險目標', color = 'text-hkRed', summary = '';
+      if (score >= 90) {
+        rank = 'S'; title = '零信任大師'; color = 'text-hkGreen glow-green';
+        summary = '防禦評級 S！你對網路安全、密碼學、網頁弱點、社工防禦與系統應變皆有頂尖水準，具備極強的資安實戰思維。';
+      } else if (score >= 80) {
+        rank = 'A'; title = '資安分析師'; color = 'text-hkCyan';
+        summary = '防禦評級 A！整體安全知識架構完整，建議檢視下方失分節點並加強少數領域的防禦細節。';
+      } else if (score >= 70) {
+        rank = 'B'; title = '防禦工程師'; color = 'text-hkAmber';
+        summary = '防禦評級 B！已具備基礎防護能力，但在部分進階攻擊原理與防禦實務上仍有強化空間。';
+      } else if (score >= 60) {
+        rank = 'C'; title = '實習白帽'; color = 'text-orange-400';
+        summary = '防禦評級 C！勉強通過基本安全門檻，建議逐一複習錯誤節點解析，並重新洗牌挑戰提升防禦完整率。';
+      } else {
+        rank = 'D'; title = '高風險目標'; color = 'text-hkRed glow-red';
+        summary = '防禦評級 D！目前系統暴露在較高風險之下，強烈建議閱讀全部錯誤節點解析，補強資安核心觀念後再次挑戰。';
+      }
+
+      el('res-name').textContent = state.name;
+      el('res-id').textContent = state.id || 'N/A';
+      el('res-date').textContent = new Date().toLocaleString('zh-TW', { hour12: false });
+      el('res-score').textContent = score;
+      el('res-correct').textContent = `${okCount}/25`;
+      el('res-acc').textContent = `${acc}%`;
+      el('res-time').textContent = formatTime(state.seconds);
+      el('res-rank').textContent = rank;
+      el('res-rank').className = `font-mono text-4xl font-black ${color}`;
+      el('res-rank-title').textContent = title;
+      el('res-summary').textContent = summary;
+
+      const dWrap = el('res-domains');
+      dWrap.innerHTML = '';
+      DOMAINS.forEach((dom) => {
+        const list = state.answers.filter((a) => a.q.domain === dom);
+        const right = list.filter((a) => a.ok).length;
+        const rate = list.length ? Math.round((right / list.length) * 100) : 0;
+        const bar = rate >= 80 ? 'bg-hkGreen' : rate >= 60 ? 'bg-hkCyan' : rate >= 40 ? 'bg-hkAmber' : 'bg-hkRed';
+        const div = document.createElement('div');
+        div.innerHTML = `
+          <div class="flex justify-between font-mono text-xs mb-1">
+            <span class="text-slate-200 print-dark">${dom}</span>
+            <span class="text-slate-300 print-muted">${right}/${list.length} (${rate}%)</span>
+          </div>
+          <div class="w-full h-2.5 bg-black rounded-full overflow-hidden border border-white/10">
+            <div class="h-full ${bar} rounded-full" style="width: ${rate}%"></div>
+          </div>
+        `;
+        dWrap.appendChild(div);
+      });
+
+      state.reviewFilter = okCount === 25 ? 'all' : 'err';
+      renderReview();
+    }
+
+    function renderReview() {
+      const box = el('review-container');
+      box.innerHTML = '';
+      const list = state.reviewFilter === 'err' ? state.answers.filter((a) => !a.ok) : state.answers;
+      if (!list.length) {
+        box.innerHTML = `<div class="rounded-lg p-6 text-center font-mono text-hkGreen bg-hkGreen/10 border border-hkGreen/40">[PERFECT] 25/25 全部節點驗證通過，無任何錯誤紀錄！</div>`;
+        return;
+      }
+      const labels = ['A', 'B', 'C', 'D'];
+      list.forEach((rec) => {
+        const q = rec.q;
+        const card = document.createElement('div');
+        card.className = `rounded-lg p-4 border ${rec.ok ? 'border-hkGreen/30 bg-hkGreen/5' : 'border-hkRed/40 bg-hkRed/5'}`;
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs mb-2">
+            <span class="text-hkCyan">[NODE_${String(rec.idx + 1).padStart(2, '0')}] ${q.domain}</span>
+            <span class="font-bold ${rec.ok ? 'text-hkGreen' : 'text-hkRed'}">${rec.ok ? '[OK]' : '[ERR]'}</span>
+          </div>
+          <p class="font-bold text-sm sm:text-base text-white print-dark mb-2.5">${q.question}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm mb-2">
+            <div class="rounded px-3 py-2 bg-black/60 border border-white/10">
+              <span class="text-slate-400">你的答案：</span>
+              <span class="${rec.ok ? 'text-hkGreen' : 'text-hkRed'}">${labels[rec.selectedIdx]}. ${q.options[rec.selectedIdx]}</span>
+            </div>
+            <div class="rounded px-3 py-2 bg-black/60 border border-hkGreen/30">
+              <span class="text-slate-400">正確答案：</span>
+              <span class="text-hkGreen">${labels[q.answer]}. ${q.options[q.answer]}</span>
+            </div>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 print-muted leading-relaxed">
+            <strong class="text-hkCyan print-dark">解析：</strong>${q.explanation}
+          </p>
+        `;
+        box.appendChild(card);
+      });
+    }
+
+    function exportCSV() {
+      const okCount = state.answers.filter((a) => a.ok).length;
+      const labels = ['A', 'B', 'C', 'D'];
+      const rows = [
+        ['資訊安全 期末測驗｜駭客終端實戰系統 診斷報告'],
+        ['特工代號/考生姓名', state.name],
+        ['學號/班級', state.id || 'N/A'],
+        ['總分', `${okCount * 4} / 100`],
+        ['答對題數', `${okCount} / 25`],
+        ['耗時', formatTime(state.seconds)],
+        [],
+        ['題號', '領域', '狀態', '你的答案', '正確答案', '題目']
+      ];
+      state.answers.forEach((r) => {
+        rows.push([
+          r.idx + 1,
+          r.q.domain,
+          r.ok ? 'OK' : 'ERR',
+          `${labels[r.selectedIdx]}. ${r.q.options[r.selectedIdx]}`,
+          `${labels[r.answer]}. ${r.q.options[r.answer]}`,
+          r.q.question
+        ]);
+      });
+      const csv = '\uFEFF' + rows.map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `CYBERSEC_期末測驗_${state.name}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('[OK] CSV 成績單已匯出！', false);
+    }
+
+    // =========================================================================
+    // 8. 事件綁定
+    // =========================================================================
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      updateSoundButtons();
+      if (soundEnabled) sfxClick();
+    }
+    el('login-sound-toggle').addEventListener('click', toggleSound);
+    el('hud-sound-toggle').addEventListener('click', toggleSound);
+
+    el('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = el('agent-name').value.trim();
+      const id = el('agent-id').value.trim();
+      if (!name) {
+        el('name-error').classList.remove('hidden');
+        sfxBreach();
+        el('agent-name').focus();
+        return;
+      }
+      el('name-error').classList.add('hidden');
+      state.name = name;
+      state.id = id;
+      sfxGrant();
+      startExam();
+    });
+
+    el('agent-name').addEventListener('input', () => {
+      if (el('agent-name').value.trim()) el('name-error').classList.add('hidden');
+    });
+
+    el('btn-next').addEventListener('click', goNext);
+    el('btn-rerun').addEventListener('click', () => {
+      sfxClick();
+      startExam();
+      showToast('[OK] 25 題題序與選項已重新隨機洗牌！', false);
+    });
+    el('btn-csv').addEventListener('click', exportCSV);
+
+    el('filter-err').addEventListener('click', () => {
+      state.reviewFilter = 'err';
+      el('filter-err').className = 'px-3 py-1.5 rounded text-xs font-bold bg-hkRed/20 text-hkRed border border-hkRed/50 cursor-pointer';
+      el('filter-all').className = 'px-3 py-1.5 rounded text-xs font-bold bg-black text-slate-300 border border-white/20 cursor-pointer';
+      renderReview();
+    });
+    el('filter-all').addEventListener('click', () => {
+      state.reviewFilter = 'all';
+      el('filter-all').className = 'px-3 py-1.5 rounded text-xs font-bold bg-hkGreen/20 text-hkGreen border border-hkGreen/50 cursor-pointer';
+      el('filter-err').className = 'px-3 py-1.5 rounded text-xs font-bold bg-black text-slate-300 border border-white/20 cursor-pointer';
+      renderReview();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (el('screen-exam').classList.contains('hidden')) return;
+      const k = e.key.toLowerCase();
+      if (!state.answered) {
+        if (k === '1' || k === 'a') handleAnswer(0);
+        else if (k === '2' || k === 'b') handleAnswer(1);
+        else if (k === '3' || k === 'c') handleAnswer(2);
+        else if (k === '4' || k === 'd') handleAnswer(3);
+      } else if (k === 'enter') {
+        goNext();
+      }
+    });
+
+    window.onload = function () {
+      initMatrixRain();
+      updateSoundButtons();
+    };
+  </script>
+</body>
+</html>

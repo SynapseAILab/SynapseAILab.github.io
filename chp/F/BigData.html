@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大數據實務 期末測驗｜數據分析實戰系統</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bgDeep: '#050a14',
+            bgPanel: '#0b1424',
+            neonCyan: '#00f0ff',
+            dataGreen: '#00e676',
+            warnAmber: '#ffb300',
+            errCoral: '#ff4d6d',
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-deep: #050a14;
+      --bg-panel: #0b1424;
+      --neon-cyan: #00f0ff;
+      --data-green: #00e676;
+      --warn-amber: #ffb300;
+      --err-coral: #ff4d6d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-deep);
+      color: #e2e8f0;
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* 背景網格與動態畫布 */
+    .cyber-grid {
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* 毛玻璃面板 */
+    .glass-card {
+      background: rgba(11, 20, 36, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 240, 255, 0.22);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(0, 240, 255, 0.12);
+    }
+
+    .glass-card-subtle {
+      background: rgba(11, 20, 36, 0.55);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(0, 240, 255, 0.14);
+    }
+
+    /* 霓虹發光按鈕 */
+    .btn-neon {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(0, 140, 255, 0.25));
+      border: 1px solid rgba(0, 240, 255, 0.65);
+      color: #e6ffff;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.22);
+      transition: all 0.22s ease;
+    }
+    .btn-neon:hover {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.36), rgba(0, 160, 255, 0.38));
+      box-shadow: 0 0 26px rgba(0, 240, 255, 0.45);
+      transform: translateY(-1px);
+    }
+    .btn-neon:active {
+      transform: translateY(0);
+    }
+
+    /* 選項按鈕樣式 */
+    .option-btn {
+      background: rgba(15, 27, 48, 0.72);
+      border: 1px solid rgba(0, 240, 255, 0.18);
+      transition: all 0.18s ease;
+    }
+    .option-btn:hover:not(:disabled) {
+      border-color: rgba(0, 240, 255, 0.75);
+      background: rgba(0, 240, 255, 0.1);
+      transform: translateX(4px);
+    }
+    .option-btn.correct {
+      border-color: var(--data-green);
+      background: rgba(0, 230, 118, 0.16);
+      box-shadow: 0 0 18px rgba(0, 230, 118, 0.25);
+    }
+    .option-btn.wrong {
+      border-color: var(--err-coral);
+      background: rgba(255, 77, 109, 0.16);
+      box-shadow: 0 0 18px rgba(255, 77, 109, 0.22);
+    }
+    .option-btn.dimmed {
+      opacity: 0.48;
+    }
+
+    /* 進場動畫 */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-in {
+      animation: fadeSlideUp 0.35s ease forwards;
+    }
+
+    /* 掃描線微效果 */
+    .scanline::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(0, 240, 255, 0.035) 50%,
+        transparent 100%
+      );
+      background-size: 100% 8px;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+
+    /* 狀態指示燈脈衝 */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .pulse-dot {
+      animation: pulseDot 1.8s infinite;
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #050a14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 240, 255, 0.3);
+      border-radius: 9999px;
+    }
+
+    /* 列印樣式優化 */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      #bg-canvas, .no-print {
+        display: none !important;
+      }
+      .glass-card, .glass-card-subtle {
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        color: #0f172a !important;
+      }
+      .print-dark-text {
+        color: #0f172a !important;
+      }
+      .print-muted-text {
+        color: #475569 !important;
+      }
+    }
+  </style>
+</head>
+<body class="cyber-grid relative selection:bg-neonCyan/30 selection:text-white">
+  <!-- 動態粒子與數據流背景畫布 -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- 輕量訊息提示（取代 alert） -->
+  <div id="toast-box" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden no-print">
+    <div id="toast-content" class="glass-card rounded-xl px-5 py-3 text-sm font-medium flex items-center gap-2 border-errCoral/60 text-white shadow-2xl">
+      <span id="toast-icon">⚠️</span>
+      <span id="toast-text">提示訊息</span>
+    </div>
+  </div>
+
+  <!-- 主應用程式容器 -->
+  <div id="app" class="relative z-10 min-h-screen flex flex-col">
+
+    <!-- ==================== 1. 考生資料登入畫面（首頁） ==================== -->
+    <section id="screen-login" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+      <div class="w-full max-w-2xl glass-card rounded-2xl p-6 sm:p-10 relative overflow-hidden scanline animate-in">
+        <!-- 頂部系統狀態標籤 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-6 pb-4 border-b border-neonCyan/15">
+          <div class="flex items-center gap-2 font-mono text-xs text-neonCyan tracking-widest uppercase">
+            <span class="w-2 h-2 rounded-full bg-neonCyan pulse-dot"></span>
+            <span>BIG DATA ANALYTICS EXAM ENGINE v4.2</span>
+          </div>
+          <div class="font-mono text-xs text-slate-400">
+            STATUS: <span class="text-dataGreen">ONLINE</span>
+          </div>
+        </div>
+
+        <!-- 主標題 -->
+        <div class="mb-7">
+          <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight mb-2">
+            大數據實務 <span class="text-transparent bg-clip-text bg-gradient-to-r from-neonCyan to-dataGreen">期末測驗</span>
+          </h1>
+          <p class="text-sm sm:text-base text-cyan-200/80 font-medium tracking-wide">
+            數據分析實戰系統｜個人化隨機出題與即時能力診斷平台
+          </p>
+        </div>
+
+        <!-- 測驗規則指標卡 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-7">
+          <div class="glass-card-subtle rounded-xl p-3.5">
+            <div class="font-mono text-xs text-slate-400 mb-1">TOTAL ITEMS</div>
+            <div class="font-mono text-xl font-bold text-neonCyan">25 題</div>
+            <div class="text-xs text-slate-300 mt-0.5">每題 4 分｜滿分 100</div>
+          </div>
+          <div class="glass-card-subtle rounded-xl p-3.5">
+            <div class="font-mono text-xs text-slate-400 mb-1">SHUFFLE MODE</div>
+            <div class="font-mono text-xl font-bold text-dataGreen">雙重隨機</div>
+            <div class="text-xs text-slate-300 mt-0.5">題序與選項皆隨機打亂</div>
+          </div>
+          <div class="glass-card-subtle rounded-xl p-3.5">
+            <div class="font-mono text-xs text-slate-400 mb-1">LIVE TELEMETRY</div>
+            <div class="font-mono text-xl font-bold text-warnAmber">即時分析</div>
+            <div class="text-xs text-slate-300 mt-0.5">正確率趨勢與領域雷達</div>
+          </div>
+        </div>
+
+        <!-- 登入表單 -->
+        <form id="login-form" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="student-name" class="block text-sm font-medium text-cyan-100 mb-1.5">
+                考生姓名 <span class="text-errCoral">*</span>
+              </label>
+              <input
+                type="text"
+                id="student-name"
+                placeholder="請輸入真實姓名"
+                autocomplete="name"
+                class="w-full rounded-xl bg-slate-950/75 border border-neonCyan/30 px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-neonCyan focus:ring-2 focus:ring-neonCyan/25 transition"
+              />
+            </div>
+            <div>
+              <label for="student-id" class="block text-sm font-medium text-cyan-100 mb-1.5">
+                學號 / 班級 <span class="text-slate-400 text-xs">(選填)</span>
+              </label>
+              <input
+                type="text"
+                id="student-id"
+                placeholder="例如：B1120001 / 資管三甲"
+                class="w-full rounded-xl bg-slate-950/75 border border-neonCyan/20 px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-neonCyan focus:ring-2 focus:ring-neonCyan/25 transition"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full btn-neon rounded-xl py-3.5 px-6 font-bold text-base sm:text-lg tracking-wider flex items-center justify-center gap-2 cursor-pointer mt-2"
+          >
+            <span>開始測驗</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+        </form>
+
+        <!-- 底部涵蓋領域說明 -->
+        <div class="mt-6 pt-4 border-t border-white/10 text-xs text-slate-400 flex flex-wrap gap-x-4 gap-y-1.5 justify-center">
+          <span>#數據前處理/ETL</span>
+          <span>#Hadoop/Spark</span>
+          <span>#資料庫與NoSQL</span>
+          <span>#統計與EDA</span>
+          <span>#機器學習與評估</span>
+          <span>#資料視覺化與BI</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 測驗儀表板畫面（Exam Dashboard） ==================== -->
+    <section id="screen-exam" class="hidden flex-1 flex flex-col p-3 sm:p-5 max-w-7xl w-full mx-auto gap-4">
+      <!-- 頂部狀態列 -->
+      <header class="glass-card rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-neonCyan/15 border border-neonCyan/40 flex items-center justify-center font-mono font-bold text-neonCyan shrink-0">
+            BD
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs text-slate-400 font-mono truncate">EXAMINEE // 考生資料</div>
+            <div class="text-sm sm:text-base font-bold text-white truncate">
+              <span id="hud-name">考生</span>
+              <span id="hud-id" class="text-xs font-mono text-cyan-300/80 ml-1.5"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 sm:gap-4 font-mono">
+          <div class="bg-slate-950/60 border border-neonCyan/20 rounded-xl px-3 py-1.5 text-center">
+            <div class="text-[10px] text-slate-400">QUESTION</div>
+            <div class="text-sm sm:text-base font-bold text-neonCyan" id="hud-qnum">01 / 25</div>
+          </div>
+          <div class="bg-slate-950/60 border border-dataGreen/20 rounded-xl px-3 py-1.5 text-center">
+            <div class="text-[10px] text-slate-400">SCORE</div>
+            <div class="text-sm sm:text-base font-bold text-dataGreen" id="hud-score">0</div>
+          </div>
+          <div class="bg-slate-950/60 border border-warnAmber/20 rounded-xl px-3 py-1.5 text-center">
+            <div class="text-[10px] text-slate-400">ACCURACY</div>
+            <div class="text-sm sm:text-base font-bold text-warnAmber" id="hud-acc">0%</div>
+          </div>
+          <div class="bg-slate-950/60 border border-white/15 rounded-xl px-3 py-1.5 text-center">
+            <div class="text-[10px] text-slate-400">ELAPSED</div>
+            <div class="text-sm sm:text-base font-bold text-white" id="hud-timer">00:00</div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 主內容區：左側題目 + 右側即時分析 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 items-start">
+        <!-- 左側：題目卡片 -->
+        <main class="lg:col-span-8 glass-card rounded-2xl p-5 sm:p-7 flex flex-col gap-5">
+          <!-- 分類標籤與快捷鍵提示 -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="q-category" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-neonCyan/15 text-neonCyan border border-neonCyan/35">
+              <span class="w-1.5 h-1.5 rounded-full bg-neonCyan"></span>
+              <span>分類</span>
+            </span>
+            <span class="hidden sm:inline-block font-mono text-xs text-slate-400">
+              鍵盤快捷鍵：<kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-cyan-200">1-4</kbd> 或 <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-cyan-200">A-D</kbd> 作答｜<kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-cyan-200">Enter</kbd> 下一題
+            </span>
+          </div>
+
+          <!-- 題幹 -->
+          <h2 id="q-text" class="text-lg sm:text-xl font-bold text-white leading-relaxed">
+            題目載入中...
+          </h2>
+
+          <!-- 四個選項 -->
+          <div id="options-container" class="flex flex-col gap-3">
+            <!-- JS 動態生成 -->
+          </div>
+
+          <!-- 即時解析回饋區 -->
+          <div id="feedback-box" class="hidden rounded-xl p-4 border animate-in">
+            <div class="flex items-center gap-2 font-bold text-sm sm:text-base mb-1" id="feedback-title">
+              結果
+            </div>
+            <p class="text-sm text-slate-200 leading-relaxed" id="feedback-text"></p>
+          </div>
+
+          <!-- 底部操作列 -->
+          <div class="flex items-center justify-between pt-2 border-t border-white/10">
+            <div class="font-mono text-xs text-slate-400" id="q-footer-hint">
+              請選擇一個最適合的答案
+            </div>
+            <button
+              id="btn-next"
+              disabled
+              class="btn-neon rounded-xl px-6 py-2.5 text-sm sm:text-base font-bold flex items-center gap-2 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            >
+              <span id="btn-next-label">下一題</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </button>
+          </div>
+        </main>
+
+        <!-- 右側：即時數據分析儀表板 -->
+        <aside class="lg:col-span-4 flex flex-col gap-4">
+          <!-- 環形進度 + 即時指標 -->
+          <div class="glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs font-mono tracking-wider text-neonCyan uppercase">PROGRESS TELEMETRY</h3>
+              <span id="side-progress-text" class="font-mono text-xs text-slate-300">0 / 25</span>
+            </div>
+            <div class="flex items-center gap-4">
+              <svg class="w-20 h-20 shrink-0 -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" />
+                <circle id="progress-ring" cx="50" cy="50" r="40" fill="none" stroke="#00f0ff" stroke-width="10"
+                  stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2"
+                  style="transition: stroke-dashoffset 0.35s ease;" />
+              </svg>
+              <div class="flex-1 space-y-2">
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-400">完成度</span>
+                  <span id="side-percent" class="font-mono font-bold text-neonCyan">0%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+                  <div id="side-progress-bar" class="h-full bg-gradient-to-r from-neonCyan to-dataGreen transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-xs pt-1">
+                  <span class="text-dataGreen font-mono">✓ <span id="side-correct-count">0</span></span>
+                  <span class="text-errCoral font-mono">✗ <span id="side-wrong-count">0</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 即時正確率趨勢圖（SVG 折線圖） -->
+          <div class="glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs font-mono tracking-wider text-neonCyan uppercase">ACCURACY TREND</h3>
+              <span class="font-mono text-[10px] text-slate-400">REAL-TIME</span>
+            </div>
+            <div class="w-full h-28 bg-slate-950/60 rounded-xl border border-white/5 p-2 flex items-center justify-center">
+              <svg id="trend-svg" class="w-full h-full" viewBox="0 0 260 90" preserveAspectRatio="none">
+                <!-- 參考虛線 -->
+                <line x1="0" y1="22" x2="260" y2="22" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" />
+                <line x1="0" y1="45" x2="260" y2="45" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" />
+                <line x1="0" y1="68" x2="260" y2="68" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" />
+                <path id="trend-area" d="" fill="rgba(0, 240, 255, 0.12)" />
+                <path id="trend-line" d="" fill="none" stroke="#00f0ff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+                <g id="trend-dots"></g>
+                <text id="trend-placeholder" x="130" y="50" text-anchor="middle" fill="#64748b" font-size="11" font-family="JetBrains Mono">作答後即時繪製趨勢</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 各領域即時能力指標 -->
+          <div class="glass-card rounded-2xl p-4">
+            <h3 class="text-xs font-mono tracking-wider text-neonCyan uppercase mb-3">DOMAIN METRICS</h3>
+            <div id="side-domain-bars" class="space-y-2.5 text-xs">
+              <!-- JS 動態生成 -->
+            </div>
+          </div>
+
+          <!-- 25 題作答狀態矩陣 -->
+          <div class="glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2.5">
+              <h3 class="text-xs font-mono tracking-wider text-neonCyan uppercase">MATRIX (25)</h3>
+              <div class="flex items-center gap-2 text-[10px] font-mono text-slate-400">
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-dataGreen"></span>對</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-errCoral"></span>錯</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-slate-700"></span>待答</span>
+              </div>
+            </div>
+            <div id="status-matrix" class="grid grid-cols-5 sm:grid-cols-5 gap-1.5">
+              <!-- JS 動態生成 25 格 -->
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 期末成績分析報告（結算畫面） ==================== -->
+    <section id="screen-result" class="hidden flex-1 p-3 sm:p-6 max-w-6xl w-full mx-auto space-y-5">
+      <div class="glass-card rounded-2xl p-5 sm:p-8 animate-in">
+        <!-- 報告標頭 -->
+        <div class="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-neonCyan/20">
+          <div>
+            <div class="font-mono text-xs text-neonCyan tracking-widest uppercase mb-1">
+              PERSONAL BIG DATA DIAGNOSTIC REPORT
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white print-dark-text">
+              大數據實務 期末測驗診斷報告
+            </h2>
+            <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-300 print-muted-text">
+              <span>考生：<strong id="res-name" class="text-white print-dark-text">-</strong></span>
+              <span id="res-id-wrap">學號 / 班級：<strong id="res-id" class="text-white print-dark-text">-</strong></span>
+              <span>完成時間：<strong id="res-timestamp" class="font-mono text-cyan-200 print-dark-text">-</strong></span>
+            </div>
+          </div>
+          <div class="flex flex-col items-center justify-center rounded-2xl px-6 py-3 bg-slate-950/70 border border-neonCyan/40 min-w-[110px]">
+            <span class="font-mono text-[10px] text-slate-400">GRADE</span>
+            <span id="res-grade" class="font-mono text-4xl font-black text-neonCyan">S</span>
+          </div>
+        </div>
+
+        <!-- 關鍵分數指標卡 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-6">
+          <div class="glass-card-subtle rounded-xl p-4 text-center">
+            <div class="font-mono text-xs text-slate-400 mb-1">總分</div>
+            <div class="font-mono text-2xl sm:text-3xl font-bold text-neonCyan" id="res-score">0</div>
+            <div class="text-[11px] text-slate-400">滿分 100</div>
+          </div>
+          <div class="glass-card-subtle rounded-xl p-4 text-center">
+            <div class="font-mono text-xs text-slate-400 mb-1">答對題數</div>
+            <div class="font-mono text-2xl sm:text-3xl font-bold text-dataGreen" id="res-correct">0 / 25</div>
+            <div class="text-[11px] text-slate-400">每題 4 分</div>
+          </div>
+          <div class="glass-card-subtle rounded-xl p-4 text-center">
+            <div class="font-mono text-xs text-slate-400 mb-1">答對率</div>
+            <div class="font-mono text-2xl sm:text-3xl font-bold text-warnAmber" id="res-acc">0%</div>
+            <div class="text-[11px] text-slate-400">整體準確度</div>
+          </div>
+          <div class="glass-card-subtle rounded-xl p-4 text-center">
+            <div class="font-mono text-xs text-slate-400 mb-1">總耗時</div>
+            <div class="font-mono text-2xl sm:text-3xl font-bold text-white print-dark-text" id="res-time">00:00</div>
+            <div class="text-[11px] text-slate-400">MM:SS</div>
+          </div>
+        </div>
+
+        <!-- 各知識領域分析長條圖 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+          <div class="glass-card-subtle rounded-2xl p-5">
+            <h3 class="text-sm font-bold text-cyan-200 print-dark-text mb-4 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-neonCyan"></span>
+              各知識領域得分分析
+            </h3>
+            <div id="res-domain-bars" class="space-y-3.5">
+              <!-- JS 動態生成 -->
+            </div>
+          </div>
+
+          <div class="glass-card-subtle rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-cyan-200 print-dark-text mb-3 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-dataGreen"></span>
+                綜合診斷評語
+              </h3>
+              <p id="res-comment" class="text-sm text-slate-200 print-dark-text leading-relaxed mb-4"></p>
+            </div>
+
+            <!-- 操作按鈕群 -->
+            <div class="flex flex-wrap gap-2.5 no-print">
+              <button onclick="window.print()" class="flex-1 min-w-[140px] rounded-xl px-4 py-2.5 text-sm font-bold bg-slate-800 hover:bg-slate-700 border border-white/20 text-white transition cursor-pointer">
+                列印 / 存為 PDF
+              </button>
+              <button id="btn-export-csv" class="flex-1 min-w-[140px] rounded-xl px-4 py-2.5 text-sm font-bold bg-dataGreen/15 hover:bg-dataGreen/25 border border-dataGreen/50 text-dataGreen transition cursor-pointer">
+                下載 CSV 成績單
+              </button>
+              <button id="btn-restart" class="w-full btn-neon rounded-xl px-4 py-3 text-sm font-bold cursor-pointer">
+                重新隨機測驗（再次打亂題序與選項）
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 檢視錯題與解析 -->
+        <div class="pt-5 border-t border-white/10">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h3 class="text-base font-bold text-white print-dark-text">
+              詳細作答紀錄與解析
+            </h3>
+            <div class="flex gap-2 no-print">
+              <button id="filter-wrong" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-errCoral/20 text-errCoral border border-errCoral/50 cursor-pointer">
+                僅看錯題
+              </button>
+              <button id="filter-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-white/15 cursor-pointer">
+                顯示全部 25 題
+              </button>
+            </div>
+          </div>
+          <div id="review-list" class="space-y-3">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 題庫資料（共 25 題繁體中文大數據實務單選題）
+    // =========================================================================
+    const QUESTION_BANK = [
+      // 數據前處理 / ETL (4題)
+      {
+        category: '數據前處理 / ETL',
+        question: '在資料工程流程 ETL（Extract, Transform, Load）中，「T（Transform）」階段最主要的工作是什麼？',
+        options: [
+          '資料清洗、格式轉換、缺值處理與特徵聚合等整理作業',
+          '從外部 API 與交易資料庫中抽取原始資料',
+          '將最終整理好的資料載入資料倉儲或資料市集',
+          '建立儀表板的視覺化圖表與權限管理'
+        ],
+        answer: 0,
+        explanation: 'ETL 的 T（Transform）負責將抽取進來的原始資料進行清理、去重、格式標準化、計算衍生欄位與商業規則轉換，以確保資料品質。'
+      },
+      {
+        category: '數據前處理 / ETL',
+        question: '當數值型欄位存在大量極端離群值（Outliers）時，若要進行缺值填補，使用何種統計量最不受極端值影響？',
+        options: [
+          '中位數（Median）',
+          '算術平均數（Mean）',
+          '最大值（Maximum）',
+          '標準差（Standard Deviation）'
+        ],
+        answer: 0,
+        explanation: '算術平均數極易被極端大或極端小的離群值拉偏，而中位數只取排序後的中間位置，具有較佳的強健性（Robustness）。'
+      },
+      {
+        category: '數據前處理 / ETL',
+        question: '關於特徵縮放中的 Min-Max Normalization 與 Z-score Standardization，下列敘述何者正確？',
+        options: [
+          'Min-Max 會將數值線性映射至固定區間（如 [0, 1]），Z-score 則轉為平均 0、標準差 1 的分布',
+          'Min-Max 完全不受極端離群值影響，Z-score 則會受極端值嚴重壓縮',
+          '兩者都只能用在類別型（文字）欄位，不能用在數值欄位',
+          'Z-score 一定會將所有數值限制在 0 到 1 之間'
+        ],
+        answer: 0,
+        explanation: 'Min-Max Normalization 依賴最小值與最大值，映射至 [0, 1]，較易受離群值影響；Z-score Standardization 則是 (x - μ) / σ，結果平均為 0、標準差為 1。'
+      },
+      {
+        category: '數據前處理 / ETL',
+        question: '處理無順序關係的類別型變數（例如「台北、台中、高雄」）供機器學習模型使用時，最適合採用何種編碼方式？',
+        options: [
+          '獨熱編碼（One-Hot Encoding）',
+          '直接編碼為 1, 2, 3（Label Encoding）',
+          '對數轉換（Log Transformation）',
+          '最小最大正規化（Min-Max Scaling）'
+        ],
+        answer: 0,
+        explanation: '對無序類別若直接用 1、2、3 編碼，模型可能會誤以為「高雄 > 台中 > 台北」。One-Hot Encoding 將每個類別展開為獨立的 0/1 欄位，避免虛假的順序關係。'
+      },
+
+      // Hadoop / Spark 分散式架構 (4題)
+      {
+        category: 'Hadoop / Spark 架構',
+        question: 'HDFS（Hadoop Distributed File System）在預設情況下，每個資料區塊（Block）的副本數量（Replication Factor）通常是幾份？',
+        options: [
+          '3 份',
+          '1 份',
+          '2 份',
+          '5 份'
+        ],
+        answer: 0,
+        explanation: 'HDFS 預設副本數為 3 份，通常一份放在本機節點、一份放在同機架其他節點、另一份放在不同機架節點，以兼顧容錯性與讀取效能。'
+      },
+      {
+        category: 'Hadoop / Spark 架構',
+        question: 'Apache Spark 相較於傳統 Hadoop MapReduce，在迭代運算與分析速度上能大幅提升數十倍的最主要原因是？',
+        options: [
+          '採用記憶體內運算（In-Memory Computing），大幅減少頻繁讀寫磁碟的 I/O 開銷',
+          '只支援單機多執行緒運作，完全不需要網路傳輸',
+          '自動將所有資料壓縮為純文字 CSV 檔案儲存',
+          '移除了所有容錯機制以換取極致速度'
+        ],
+        answer: 0,
+        explanation: 'MapReduce 每一步驟的中間結果都需要寫回 HDFS 磁碟；Spark 透過 RDD/DataFrame 將資料快取於記憶體中進行計算，大幅降低磁碟 I/O 瓶頸。'
+      },
+      {
+        category: 'Hadoop / Spark 架構',
+        question: '在 Hadoop MapReduce 計算框架中，負責接收經過 Shuffle 與排序後的資料，並將相同 Key 的數值聚合計算的階段是？',
+        options: [
+          'Reduce 階段',
+          'Map 階段',
+          'Split 階段',
+          'Ingest 階段'
+        ],
+        answer: 0,
+        explanation: 'Map 階段負責解析輸入資料並產生 Key-Value 對；經過 Shuffle 將相同 Key 送到同一節點後，由 Reduce 階段執行加總、平均等聚合計算。'
+      },
+      {
+        category: 'Hadoop / Spark 架構',
+        question: 'Apache Spark 中最核心、具備不可變性（Immutable）、分散式與容錯特性（透過血緣 Lineage 回復）的資料集合概念稱為？',
+        options: [
+          'RDD（Resilient Distributed Dataset）',
+          'BLOB（Binary Large Object）',
+          'CRUD（Create, Read, Update, Delete）',
+          'OLTP（Online Transaction Processing）'
+        ],
+        answer: 0,
+        explanation: 'RDD 是 Spark 最基礎的資料抽象概念，不可變且記錄了轉換的血緣關係（Lineage），當部分節點故障時可重新計算遺失的分區。'
+      },
+
+      // 資料庫、NoSQL 與資料倉儲 (4題)
+      {
+        category: '資料庫與 NoSQL',
+        question: '最適合儲存半結構化 JSON 文件、且具備彈性綱要（Schema-less）特性的 NoSQL 資料庫類型是？',
+        options: [
+          '文件型資料庫（Document DB，如 MongoDB）',
+          '關聯式資料庫（RDBMS，如 PostgreSQL）',
+          '圖形資料庫（Graph DB，如 Neo4j）',
+          '純文字檔案系統（Plain Text FS）'
+        ],
+        answer: 0,
+        explanation: '文件型資料庫以 JSON/BSON 格式儲存資料，每筆文件可擁有不同的欄位結構，非常適合快速迭代與半結構化的資料場景。'
+      },
+      {
+        category: '資料庫與 NoSQL',
+        question: '在大數據架構中，「資料湖（Data Lake）」與「資料倉儲（Data Warehouse）」最主要的差異為何？',
+        options: [
+          '資料湖可保留原始格式的非結構化與半結構化資料；資料倉儲多存放已清洗整理好的結構化資料',
+          '資料湖只能存放文字資料，資料倉儲則專門存放圖片與影片',
+          '資料湖的儲存成本通常遠高於資料倉儲',
+          '資料倉儲不需要任何 Schema（綱要）設計即可直接寫入'
+        ],
+        answer: 0,
+        explanation: '資料湖採 Schema-on-Read，適合低成本保存大量原始多元資料；資料倉儲採 Schema-on-Write，針對 BI 報表與分析查詢高度最佳化。'
+      },
+      {
+        category: '資料庫與 NoSQL',
+        question: '在 SQL 查詢語法中，用來對 `GROUP BY` 分組後的「聚合計算結果」（如 SUM、COUNT）進行條件篩選的關鍵字是？',
+        options: [
+          'HAVING',
+          'WHERE',
+          'ORDER BY',
+          'DISTINCT'
+        ],
+        answer: 0,
+        explanation: '`WHERE` 是在分組前篩選單筆資料列；`HAVING` 則是專門用來在 `GROUP BY` 分組後對聚合結果進行條件過濾。'
+      },
+      {
+        category: '資料庫與 NoSQL',
+        question: '分散式系統著名的 CAP 定理中，英文字母「A」代表的是下列哪一項特性？',
+        options: [
+          '可用性（Availability）',
+          '原子性（Atomicity）',
+          '準確率（Accuracy）',
+          '自動化（Automation）'
+        ],
+        answer: 0,
+        explanation: 'CAP 定理指出分散式系統最多只能同時滿足一致性（Consistency）、可用性（Availability）與分區容錯性（Partition Tolerance）三者中的兩項。'
+      },
+
+      // 統計與探索性資料分析 (EDA) (4題)
+      {
+        category: '統計與 EDA',
+        question: '在盒鬚圖（Box Plot）中，中間箱體（Box）的下緣與上緣分別代表哪兩個統計量？',
+        options: [
+          '第一四分位數（Q1）與第三四分位數（Q3）',
+          '最小值（Min）與最大值（Max）',
+          '平均數減一倍標準差與加一倍標準差',
+          '第 10 百分位數與第 90 百分位數'
+        ],
+        answer: 0,
+        explanation: '盒鬚圖箱體涵蓋資料中間 50% 的範圍，下緣為 Q1（25%）、箱中線為中位數 Q2（50%）、上緣為 Q3（75%），箱高即為四分位距 IQR。'
+      },
+      {
+        category: '統計與 EDA',
+        question: '若計算出兩個連續變數的皮爾森相關係數為 r = -0.92，這代表兩變數之間具有何種關係？',
+        options: [
+          '高度負相關',
+          '高度正相關',
+          '幾乎沒有線性相關',
+          '兩者完全相等'
+        ],
+        answer: 0,
+        explanation: '相關係數 r 介於 -1 到 1 之間；r = -0.92 非常接近 -1，代表一個變數增加時，另一個變數有極強的下降趨勢，即高度負相關。'
+      },
+      {
+        category: '統計與 EDA',
+        question: '當一份資料（例如個人年薪分布）呈現明顯的「右偏態（Right-skewed / 正偏態）」時，平均數與中位數的大小關係通常是？',
+        options: [
+          '平均數 > 中位數',
+          '平均數 < 中位數',
+          '平均數 = 中位數',
+          '兩者完全無法比較'
+        ],
+        answer: 0,
+        explanation: '右偏態資料右側有少數極大的高值長尾，這些高值會將平均數往右拉高，因此通常會出現平均數大於中位數的現象。'
+      },
+      {
+        category: '統計與 EDA',
+        question: '在統計假設檢定中，當計算出的 p-value 小於事先設定的顯著水準 α（例如 α = 0.05）時，通常的統計決策為何？',
+        options: [
+          '拒絕虛無假設（H0），認為結果具統計顯著性',
+          '接受虛無假設（H0），認為完全沒有差異',
+          '證明對立假設（H1）一定 100% 絕對正確',
+          '直接刪除該批樣本並停止所有分析'
+        ],
+        answer: 0,
+        explanation: '當 p-value < α 時，表示在虛無假設 H0 成立的前提下觀察到目前樣本結果的機率很低，因此傾向拒絕 H0。'
+      },
+
+      // 機器學習與模型評估 (5題)
+      {
+        category: '機器學習與評估',
+        question: '根據房屋坪數、屋齡與地段來「預測房價金額（連續數值）」，這屬於何種機器學習任務？',
+        options: [
+          '迴歸（Regression）',
+          '分類（Classification）',
+          '分群（Clustering）',
+          '降維（Dimensionality Reduction）'
+        ],
+        answer: 0,
+        explanation: '預測目標為連續數值（如房價、溫度、營業額）時屬於監督式學習中的「迴歸任務」；預測離散類別則屬於分類任務。'
+      },
+      {
+        category: '機器學習與評估',
+        question: '在信用卡盜刷偵測等「高度不平衡資料集（Imbalanced Data，如正常 99%、盜刷 1%）」中，單純使用哪一個評估指標最容易產生嚴重誤導？',
+        options: [
+          '準確率（Accuracy）',
+          'F1-Score',
+          '召回率（Recall）',
+          '精確率-召回率曲線下面積（PR-AUC）'
+        ],
+        answer: 0,
+        explanation: '若 99% 都是正常交易，模型只要無腦全部預測「正常」，準確率（Accuracy）就能高達 99%，卻一筆盜刷都抓不到。'
+      },
+      {
+        category: '機器學習與評估',
+        question: '當一個機器學習模型在訓練集上準確率高達 99%，但在未見過的測試集上表現卻很差，這種現象稱為？',
+        options: [
+          '過度擬合（Overfitting）',
+          '擬合不足（Underfitting）',
+          '特徵縮放（Feature Scaling）',
+          '資料正規化（Normalization）'
+        ],
+        answer: 0,
+        explanation: '過度擬合是指模型過度記憶了訓練資料的雜訊與細節，導致泛化能力（Generalization）下降，在測試資料上表現不佳。'
+      },
+      {
+        category: '機器學習與評估',
+        question: '在二元分類的混淆矩陣（Confusion Matrix）中，召回率（Recall / Sensitivity）的正確計算公式為何？',
+        options: [
+          'TP / (TP + FN)',
+          'TP / (TP + FP)',
+          '(TP + TN) / (TP + TN + FP + FN)',
+          'TN / (TN + FP)'
+        ],
+        answer: 0,
+        explanation: 'Recall 衡量「所有實際為正例（TP + FN）的樣本中，被模型成功找出來（TP）的比例」，在疾病篩檢與詐騙偵測中特別重要。'
+      },
+      {
+        category: '機器學習與評估',
+        question: '常用於顧客分群（Customer Segmentation）的 K-means 演算法，屬於下列哪一種機器學習方式？',
+        options: [
+          '非監督式學習（Unsupervised Learning）',
+          '監督式學習（Supervised Learning）',
+          '強化學習（Reinforcement Learning）',
+          '遷移學習（Transfer Learning）'
+        ],
+        answer: 0,
+        explanation: 'K-means 在訓練時不需要事先標記正確答案（Label），而是依據特徵距離自動將相似資料聚合成 K 個群集，屬於非監督式學習。'
+      },
+
+      // 資料視覺化與 BI 實務 (4題)
+      {
+        category: '資料視覺化與 BI',
+        question: '若商業分析師想要呈現「公司過去 12 個月營收的連續變化趨勢」，最適合選擇哪一種圖表？',
+        options: [
+          '折線圖（Line Chart）',
+          '圓餅圖（Pie Chart）',
+          '雷達圖（Radar Chart）',
+          '散佈圖（Scatter Plot）'
+        ],
+        answer: 0,
+        explanation: '折線圖最適合用來呈現時間序列資料的連續變化趨勢、成長率與季節性波動。'
+      },
+      {
+        category: '資料視覺化與 BI',
+        question: '在企業 BI 儀表板（Dashboard）設計中，頂部放置的 KPI（關鍵績效指標）卡片最主要的目的是什麼？',
+        options: [
+          '讓決策者在第一眼快速掌握核心業務指標的現況與達標狀態',
+          '完整列印出資料庫中的所有原始交易明細',
+          '取代所有圖表並隱藏歷史比較數據',
+          '增加網頁的裝飾動畫以吸引視覺停留'
+        ],
+        answer: 0,
+        explanation: 'KPI 卡片強調資訊階層與高可讀性，通常包含關鍵數值、前期比較（YoY/MoM）與紅黃綠燈狀態，協助主管快速判斷。'
+      },
+      {
+        category: '資料視覺化與 BI',
+        question: '若想同時觀察「廣告花費金額」與「產品銷售額」兩個連續數值變數之間的相關性與資料分布，最適合使用哪種圖表？',
+        options: [
+          '散佈圖（Scatter Plot）',
+          '圓餅圖（Pie Chart）',
+          '瀑布圖（Waterfall Chart）',
+          '甘特圖（Gantt Chart）'
+        ],
+        answer: 0,
+        explanation: '散佈圖透過 X 軸與 Y 軸呈現兩個連續變數的對應關係，能一眼看出是否呈正相關、負相關、非線性或存在離群點。'
+      },
+      {
+        category: '資料視覺化與 BI',
+        question: '熱力圖（Heatmap）在大數據分析與 EDA 實務中，最常被應用於下列哪一種分析場景？',
+        options: [
+          '呈現多個特徵之間的相關係數矩陣，或不同星期與時段的流量密度分布',
+          '展示單一類別在總體中所佔的百分比結構',
+          '繪製軟體專案開發的時程與任務相依性',
+          '比較少數兩個類別的文字描述差異'
+        ],
+        answer: 0,
+        explanation: '熱力圖利用顏色深淺編碼數值高低，非常適合視覺化高維度的相關係數矩陣（Correlation Matrix）以及二維時段熱區分布。'
+      }
+    ];
+
+    const CATEGORIES = [
+      '數據前處理 / ETL',
+      'Hadoop / Spark 架構',
+      '資料庫與 NoSQL',
+      '統計與 EDA',
+      '機器學習與評估',
+      '資料視覺化與 BI'
+    ];
+
+    // =========================================================================
+    // 2. Fisher-Yates 洗牌演算法
+    // =========================================================================
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // =========================================================================
+    // 3. 應用程式狀態
+    // =========================================================================
+    const state = {
+      studentName: '',
+      studentId: '',
+      questions: [],       // 洗牌後的題目與選項
+      currentIndex: 0,
+      answers: [],         // 每題作答紀錄 { selectedIdx, isCorrect, questionObj }
+      answeredCurrent: false,
+      timerSeconds: 0,
+      timerId: null,
+      reviewFilter: 'wrong'
+    };
+
+    // DOM 快取
+    const el = (id) => document.getElementById(id);
+
+    // Toast 提示（取代 alert）
+    function showToast(msg, isError = true) {
+      const box = el('toast-box');
+      const content = el('toast-content');
+      el('toast-text').textContent = msg;
+      el('toast-icon').textContent = isError ? '⚠️' : '✅';
+      content.className = `glass-card rounded-xl px-5 py-3 text-sm font-medium flex items-center gap-2 text-white shadow-2xl ${isError ? 'border-errCoral/60' : 'border-dataGreen/60'}`;
+      box.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    // =========================================================================
+    // 4. 背景動態數據粒子連線畫布
+    // =========================================================================
+    function initBackgroundCanvas() {
+      const canvas = el('bg-canvas');
+      const ctx = canvas.getContext('2d');
+      let width = canvas.width = window.innerWidth;
+      let height = canvas.height = window.innerHeight;
+
+      const particleCount = Math.min(60, Math.floor((width * height) / 22000));
+      const particles = Array.from({ length: particleCount }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        r: Math.random() * 1.8 + 0.8
+      }));
+
+      window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      function animate() {
+        ctx.clearRect(0, 0, width, height);
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < 0 || p.x > width) p.vx *= -1;
+          if (p.y < 0 || p.y > height) p.vy *= -1;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(0, 240, 255, 0.42)';
+          ctx.fill();
+
+          for (let j = i + 1; j < particles.length; j++) {
+            const q = particles[j];
+            const dx = p.x - q.x;
+            const dy = p.y - q.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 130) {
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(q.x, q.y);
+              ctx.strokeStyle = `rgba(0, 240, 255, ${(1 - dist / 130) * 0.16})`;
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(animate);
+      }
+      animate();
+    }
+
+    // =========================================================================
+    // 5. 初始化並開始測驗（雙重隨機打亂）
+    // =========================================================================
+    function startExam() {
+      // 1) 打亂 25 題題序
+      const shuffledQs = shuffleArray(QUESTION_BANK).map((q) => {
+        // 2) 打亂每一題的四個選項，並重新對應正確答案索引
+        const optionObjs = q.options.map((text, idx) => ({
+          text,
+          isCorrect: idx === q.answer
+        }));
+        const shuffledOpts = shuffleArray(optionObjs);
+        return {
+          category: q.category,
+          question: q.question,
+          options: shuffledOpts.map((o) => o.text),
+          answer: shuffledOpts.findIndex((o) => o.isCorrect),
+          explanation: q.explanation
+        };
+      });
+
+      state.questions = shuffledQs;
+      state.currentIndex = 0;
+      state.answers = [];
+      state.answeredCurrent = false;
+      state.timerSeconds = 0;
+
+      // 更新頂部考生資訊
+      el('hud-name').textContent = state.studentName;
+      el('hud-id').textContent = state.studentId ? `(${state.studentId})` : '';
+
+      // 切換畫面
+      el('screen-login').classList.add('hidden');
+      el('screen-result').classList.add('hidden');
+      el('screen-exam').classList.remove('hidden');
+
+      // 啟動計時器
+      clearInterval(state.timerId);
+      el('hud-timer').textContent = '00:00';
+      state.timerId = setInterval(() => {
+        state.timerSeconds++;
+        el('hud-timer').textContent = formatTime(state.timerSeconds);
+      }, 1000);
+
+      buildMatrix();
+      updateSidebarAnalytics();
+      renderQuestion();
+    }
+
+    // 建立右側 25 格作答矩陣
+    function buildMatrix() {
+      const container = el('status-matrix');
+      container.innerHTML = '';
+      for (let i = 0; i < 25; i++) {
+        const cell = document.createElement('div');
+        cell.id = `matrix-cell-${i}`;
+        cell.className = 'h-6 rounded-md bg-slate-800/80 border border-white/10 font-mono text-[10px] flex items-center justify-center text-slate-400 transition';
+        cell.textContent = String(i + 1).padStart(2, '0');
+        container.appendChild(cell);
+      }
+    }
+
+    // 渲染當前題目
+    function renderQuestion() {
+      const q = state.questions[state.currentIndex];
+      state.answeredCurrent = false;
+
+      el('hud-qnum').textContent = `${String(state.currentIndex + 1).padStart(2, '0')} / 25`;
+      el('q-category').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-neonCyan"></span><span>${q.category}</span>`;
+      el('q-text').textContent = q.question;
+
+      const optContainer = el('options-container');
+      optContainer.innerHTML = '';
+      const labels = ['A', 'B', 'C', 'D'];
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.idx = idx;
+        btn.className = 'option-btn w-full text-left rounded-xl p-3.5 sm:p-4 flex items-start gap-3 cursor-pointer text-slate-100';
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-lg bg-slate-900 border border-neonCyan/30 font-mono text-xs font-bold text-neonCyan flex items-center justify-center shrink-0 mt-0.5">${labels[idx]}</span>
+          <span class="text-sm sm:text-base leading-snug">${optText}</span>
+        `;
+        btn.addEventListener('click', () => handleSelectOption(idx));
+        optContainer.appendChild(btn);
+      });
+
+      // 重置回饋與下一題按鈕
+      el('feedback-box').classList.add('hidden');
+      const btnNext = el('btn-next');
+      btnNext.disabled = true;
+      el('btn-next-label').textContent = state.currentIndex === 24 ? '產出分析報告' : '下一題';
+      el('q-footer-hint').textContent = '請選擇一個最適合的答案';
+
+      // 高亮目前矩陣格子
+      for (let i = 0; i < 25; i++) {
+        const cell = el(`matrix-cell-${i}`);
+        if (i === state.currentIndex && !state.answers[i]) {
+          cell.className = 'h-6 rounded-md bg-neonCyan/25 border border-neonCyan font-mono text-[10px] font-bold flex items-center justify-center text-white shadow';
+        }
+      }
+    }
+
+    // 處理作答
+    function handleSelectOption(selectedIdx) {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+
+      const q = state.questions[state.currentIndex];
+      const isCorrect = selectedIdx === q.answer;
+      state.answers.push({
+        index: state.currentIndex,
+        selectedIdx,
+        isCorrect,
+        questionObj: q
+      });
+
+      const buttons = el('options-container').querySelectorAll('button');
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === q.answer) {
+          btn.classList.add('correct');
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.classList.add('wrong');
+        } else {
+          btn.classList.add('dimmed');
+        }
+      });
+
+      // 顯示即時解析
+      const fb = el('feedback-box');
+      const fbTitle = el('feedback-title');
+      const fbText = el('feedback-text');
+      fb.classList.remove('hidden');
+      if (isCorrect) {
+        fb.className = 'rounded-xl p-4 border border-dataGreen/50 bg-dataGreen/10 animate-in';
+        fbTitle.className = 'flex items-center gap-2 font-bold text-sm sm:text-base mb-1 text-dataGreen';
+        fbTitle.textContent = '✓ 回答正確！ (+4 分)';
+      } else {
+        fb.className = 'rounded-xl p-4 border border-errCoral/50 bg-errCoral/10 animate-in';
+        fbTitle.className = 'flex items-center gap-2 font-bold text-sm sm:text-base mb-1 text-errCoral';
+        const correctLabel = ['A', 'B', 'C', 'D'][q.answer];
+        fbTitle.textContent = `✗ 回答錯誤｜正確答案為 ${correctLabel}`;
+      }
+      fbText.textContent = q.explanation;
+
+      // 更新矩陣格子
+      const cell = el(`matrix-cell-${state.currentIndex}`);
+      if (isCorrect) {
+        cell.className = 'h-6 rounded-md bg-dataGreen/25 border border-dataGreen font-mono text-[10px] font-bold flex items-center justify-center text-dataGreen';
+      } else {
+        cell.className = 'h-6 rounded-md bg-errCoral/25 border border-errCoral font-mono text-[10px] font-bold flex items-center justify-center text-errCoral';
+      }
+
+      // 啟用下一題
+      el('btn-next').disabled = false;
+      el('q-footer-hint').textContent = state.currentIndex === 24 ? '已完成全部 25 題，請產出診斷報告' : '按 Enter 或點擊右側按鈕前往下一題';
+
+      updateSidebarAnalytics();
+    }
+
+    // 更新即時分析側邊欄與 HUD
+    function updateSidebarAnalytics() {
+      const answeredCount = state.answers.length;
+      const correctCount = state.answers.filter((a) => a.isCorrect).length;
+      const wrongCount = answeredCount - correctCount;
+      const score = correctCount * 4;
+      const acc = answeredCount ? Math.round((correctCount / answeredCount) * 100) : 0;
+      const progressPct = Math.round((answeredCount / 25) * 100);
+
+      el('hud-score').textContent = score;
+      el('hud-acc').textContent = `${acc}%`;
+
+      el('side-progress-text').textContent = `${answeredCount} / 25`;
+      el('side-percent').textContent = `${progressPct}%`;
+      el('side-progress-bar').style.width = `${progressPct}%`;
+      el('side-correct-count').textContent = correctCount;
+      el('side-wrong-count').textContent = wrongCount;
+
+      const circ = 251.2;
+      el('progress-ring').style.strokeDashoffset = circ - (circ * progressPct) / 100;
+
+      // 繪製即時正確率趨勢折線圖
+      renderTrendChart();
+
+      // 更新各領域長條指標
+      const domainBox = el('side-domain-bars');
+      domainBox.innerHTML = '';
+      CATEGORIES.forEach((cat) => {
+        const catAns = state.answers.filter((a) => a.questionObj.category === cat);
+        const catCorrect = catAns.filter((a) => a.isCorrect).length;
+        const pct = catAns.length ? Math.round((catCorrect / catAns.length) * 100) : 0;
+        const barColor = !catAns.length ? 'bg-slate-600' : pct >= 75 ? 'bg-dataGreen' : pct >= 50 ? 'bg-warnAmber' : 'bg-errCoral';
+
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex justify-between mb-1">
+            <span class="text-slate-300 truncate pr-2">${cat}</span>
+            <span class="font-mono text-slate-400 shrink-0">${catCorrect}/${catAns.length}</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+            <div class="h-full ${barColor} transition-all duration-300" style="width: ${catAns.length ? pct : 0}%"></div>
+          </div>
+        `;
+        domainBox.appendChild(row);
+      });
+    }
+
+    function renderTrendChart() {
+      const n = state.answers.length;
+      const placeholder = el('trend-placeholder');
+      const line = el('trend-line');
+      const area = el('trend-area');
+      const dots = el('trend-dots');
+      dots.innerHTML = '';
+
+      if (n === 0) {
+        placeholder.style.display = 'block';
+        line.setAttribute('d', '');
+        area.setAttribute('d', '');
+        return;
+      }
+      placeholder.style.display = 'none';
+
+      let runningCorrect = 0;
+      const pts = state.answers.map((a, i) => {
+        if (a.isCorrect) runningCorrect++;
+        const acc = runningCorrect / (i + 1);
+        const x = n === 1 ? 130 : 12 + (i / (n - 1)) * 236;
+        const y = 78 - acc * 66;
+        return { x, y };
+      });
+
+      const dLine = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      line.setAttribute('d', dLine);
+
+      if (pts.length > 1) {
+        const dArea = `${dLine} L ${pts[pts.length - 1].x.toFixed(1)} 82 L ${pts[0].x.toFixed(1)} 82 Z`;
+        area.setAttribute('d', dArea);
+      } else {
+        area.setAttribute('d', '');
+      }
+
+      pts.forEach((p, idx) => {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', p.x.toFixed(1));
+        c.setAttribute('cy', p.y.toFixed(1));
+        c.setAttribute('r', idx === pts.length - 1 ? '4' : '2.3');
+        c.setAttribute('fill', state.answers[idx].isCorrect ? '#00e676' : '#ff4d6d');
+        dots.appendChild(c);
+      });
+    }
+
+    // 前往下一題或結算
+    function goNext() {
+      if (!state.answeredCurrent) return;
+      if (state.currentIndex < 24) {
+        state.currentIndex++;
+        renderQuestion();
+      } else {
+        showResultScreen();
+      }
+    }
+
+    // =========================================================================
+    // 6. 期末成績分析報告
+    // =========================================================================
+    function showResultScreen() {
+      clearInterval(state.timerId);
+      el('screen-exam').classList.add('hidden');
+      el('screen-result').classList.remove('hidden');
+
+      const correctCount = state.answers.filter((a) => a.isCorrect).length;
+      const score = correctCount * 4;
+      const acc = Math.round((correctCount / 25) * 100);
+
+      let grade = 'D';
+      let gradeColor = 'text-errCoral';
+      let comment = '';
+      if (score >= 90) {
+        grade = 'S';
+        gradeColor = 'text-neonCyan';
+        comment = '表現卓越！你對大數據實務架構、前處理、統計與機器學習核心觀念皆有非常紮實的掌握，已具備數據分析實戰工程師的優良素質。';
+      } else if (score >= 80) {
+        grade = 'A';
+        gradeColor = 'text-dataGreen';
+        comment = '成績優良！大部分知識領域都能準確作答，建議針對下方得分較低的領域稍微複習，即可達到頂尖水準。';
+      } else if (score >= 70) {
+        grade = 'B';
+        gradeColor = 'text-warnAmber';
+        comment = '基礎穩固！整體概念已建立，但部分進階實務題（如評估指標或分散式架構細節）仍有進步空間，建議檢視錯題解析加深印象。';
+      } else if (score >= 60) {
+        grade = 'C';
+        gradeColor = 'text-orange-400';
+        comment = '順利及格，但對部分核心技術與統計判讀還不夠熟練。建議重點複習 ETL、Hadoop/Spark 與模型評估指標，再重新隨機測驗一次。';
+      } else {
+        grade = 'D';
+        gradeColor = 'text-errCoral';
+        comment = '目前尚未達到及格標準，別氣餒！這正是找出知識盲點的好機會。請逐一閱讀下方錯題解析，整理重點後再次挑戰！';
+      }
+
+      el('res-name').textContent = state.studentName;
+      el('res-id').textContent = state.studentId || '未填寫';
+      el('res-timestamp').textContent = new Date().toLocaleString('zh-TW', { hour12: false });
+      el('res-score').textContent = score;
+      el('res-correct').textContent = `${correctCount} / 25`;
+      el('res-acc').textContent = `${acc}%`;
+      el('res-time').textContent = formatTime(state.timerSeconds);
+      el('res-grade').textContent = grade;
+      el('res-grade').className = `font-mono text-4xl font-black ${gradeColor}`;
+      el('res-comment').textContent = comment;
+
+      // 各知識領域得分分析
+      const domainContainer = el('res-domain-bars');
+      domainContainer.innerHTML = '';
+      CATEGORIES.forEach((cat) => {
+        const list = state.answers.filter((a) => a.questionObj.category === cat);
+        const right = list.filter((a) => a.isCorrect).length;
+        const pct = list.length ? Math.round((right / list.length) * 100) : 0;
+        const barColor = pct >= 80 ? 'bg-dataGreen' : pct >= 60 ? 'bg-neonCyan' : pct >= 40 ? 'bg-warnAmber' : 'bg-errCoral';
+
+        const div = document.createElement('div');
+        div.innerHTML = `
+          <div class="flex justify-between items-center text-xs sm:text-sm mb-1.5">
+            <span class="font-medium text-slate-200 print-dark-text">${cat}</span>
+            <span class="font-mono font-bold text-slate-300 print-muted-text">${right}/${list.length} (${pct}%)</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+            <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+          </div>
+        `;
+        domainContainer.appendChild(div);
+      });
+
+      // 預設僅顯示錯題（若全對則顯示全部）
+      state.reviewFilter = correctCount === 25 ? 'all' : 'wrong';
+      renderReviewList();
+    }
+
+    function renderReviewList() {
+      const listEl = el('review-list');
+      listEl.innerHTML = '';
+
+      const items = state.reviewFilter === 'wrong'
+        ? state.answers.filter((a) => !a.isCorrect)
+        : state.answers;
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="rounded-xl p-6 text-center text-dataGreen bg-dataGreen/10 border border-dataGreen/30 font-medium">🎉 太強了！全部 25 題皆答對，沒有任何錯題。</div>`;
+        return;
+      }
+
+      const labels = ['A', 'B', 'C', 'D'];
+      items.forEach((rec) => {
+        const q = rec.questionObj;
+        const card = document.createElement('div');
+        card.className = `rounded-xl p-4 border ${rec.isCorrect ? 'border-dataGreen/30 bg-dataGreen/5' : 'border-errCoral/35 bg-errCoral/5'}`;
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="font-mono text-xs px-2 py-0.5 rounded bg-slate-900 text-neonCyan border border-neonCyan/25">#${String(rec.index + 1).padStart(2, '0')}｜${q.category}</span>
+            <span class="font-mono text-xs font-bold ${rec.isCorrect ? 'text-dataGreen' : 'text-errCoral'}">${rec.isCorrect ? '✓ 正確' : '✗ 錯誤'}</span>
+          </div>
+          <p class="font-bold text-sm sm:text-base text-white print-dark-text mb-2.5">${q.question}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm mb-2.5">
+            <div class="rounded-lg px-3 py-2 bg-slate-950/60 border border-white/10">
+              <span class="text-slate-400">你的答案：</span>
+              <span class="${rec.isCorrect ? 'text-dataGreen' : 'text-errCoral'} font-medium">${labels[rec.selectedIdx]}. ${q.options[rec.selectedIdx]}</span>
+            </div>
+            <div class="rounded-lg px-3 py-2 bg-slate-950/60 border border-dataGreen/25">
+              <span class="text-slate-400">正確答案：</span>
+              <span class="text-dataGreen font-medium">${labels[q.answer]}. ${q.options[q.answer]}</span>
+            </div>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 print-muted-text leading-relaxed">
+            <strong class="text-cyan-200 print-dark-text">解析：</strong>${q.explanation}
+          </p>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    // 匯出 CSV
+    function exportCSV() {
+      const correctCount = state.answers.filter((a) => a.isCorrect).length;
+      const score = correctCount * 4;
+      const labels = ['A', 'B', 'C', 'D'];
+      const rows = [
+        ['大數據實務 期末測驗診斷報告'],
+        ['考生姓名', state.studentName],
+        ['學號/班級', state.studentId || '未填寫'],
+        ['總分', `${score} / 100`],
+        ['答對題數', `${correctCount} / 25`],
+        ['總耗時', formatTime(state.timerSeconds)],
+        [],
+        ['題號', '領域', '結果', '你的答案', '正確答案', '題目']
+      ];
+      state.answers.forEach((rec) => {
+        const q = rec.questionObj;
+        rows.push([
+          rec.index + 1,
+          q.category,
+          rec.isCorrect ? '正確' : '錯誤',
+          `${labels[rec.selectedIdx]}. ${q.options[rec.selectedIdx]}`,
+          `${labels[q.answer]}. ${q.options[q.answer]}`,
+          q.question
+        ]);
+      });
+
+      const csvContent = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `大數據實務期末測驗_${state.studentName}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已成功下載 CSV 成績單！', false);
+    }
+
+    // =========================================================================
+    // 7. 事件監聽綁定
+    // =========================================================================
+    el('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nameVal = el('student-name').value.trim();
+      const idVal = el('student-id').value.trim();
+      if (!nameVal) {
+        showToast('請輸入考生姓名後再開始測驗！', true);
+        el('student-name').focus();
+        return;
+      }
+      state.studentName = nameVal;
+      state.studentId = idVal;
+      startExam();
+    });
+
+    el('btn-next').addEventListener('click', goNext);
+
+    el('btn-restart').addEventListener('click', () => {
+      startExam();
+      showToast('已重新隨機打亂 25 題題序與選項！', false);
+    });
+
+    el('btn-export-csv').addEventListener('click', exportCSV);
+
+    el('filter-wrong').addEventListener('click', () => {
+      state.reviewFilter = 'wrong';
+      el('filter-wrong').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-errCoral/20 text-errCoral border border-errCoral/50 cursor-pointer';
+      el('filter-all').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-white/15 cursor-pointer';
+      renderReviewList();
+    });
+
+    el('filter-all').addEventListener('click', () => {
+      state.reviewFilter = 'all';
+      el('filter-all').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-neonCyan/20 text-neonCyan border border-neonCyan/50 cursor-pointer';
+      el('filter-wrong').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 border border-white/15 cursor-pointer';
+      renderReviewList();
+    });
+
+    // 鍵盤快捷鍵支援 (1-4 / A-D / Enter)
+    window.addEventListener('keydown', (e) => {
+      if (el('screen-exam').classList.contains('hidden')) return;
+      const key = e.key.toLowerCase();
+      if (!state.answeredCurrent) {
+        if (['1', 'a'].includes(key)) handleSelectOption(0);
+        else if (['2', 'b'].includes(key)) handleSelectOption(1);
+        else if (['3', 'c'].includes(key)) handleSelectOption(2);
+        else if (['4', 'd'].includes(key)) handleSelectOption(3);
+      } else if (key === 'enter') {
+        goNext();
+      }
+    });
+
+    // 啟動背景動畫
+    window.onload = function () {
+      initBackgroundCanvas();
+    };
+  </script>
+</body>
+</html>

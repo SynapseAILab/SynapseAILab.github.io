@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>資訊科技概論期末考</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans TC & Orbitron -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+    <style>
+        /* 基礎樣式與防選取/防拖曳保護 */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+            background-color: #07090f;
+            color: #e2e8f0;
+            font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+            touch-action: manipulation;
+        }
+        /* ... existing code ... -->
+        img { -webkit-user-drag: none; pointer-events: none; }
+        /* 防誤觸手勢畫布 */
+        #gameCanvas {
+            touch-action: none;
+        }
+        /* 浮水印層 */
+        #watermarkLayer {
+            pointer-events: none;
+            background-image: repeating-linear-gradient(
+                -30deg,
+                transparent,
+                transparent 120px,
+                rgba(148, 163, 184, 0.03) 120px,
+                rgba(148, 163, 184, 0.03) 122px
+            );
+        }
+    </style>
+</head>
+<body class="relative w-full h-[100dvh] bg-[#07090f] text-slate-100 overflow-hidden">
+
+    <!-- 遊戲主畫布 (偽 3D 透視跑道，停用瀏覽器預設觸控行為以支援流暢滑動) -->
+    <canvas id="gameCanvas" class="fixed inset-0 w-full h-full block z-0"></canvas>
+
+    <!-- 低透明度動態浮水印層（顯示考生姓名與時間） -->
+    <div id="watermarkLayer" class="hidden fixed inset-0 z-[15] overflow-hidden opacity-20 select-none flex flex-wrap items-center justify-around content-around gap-12 p-4 text-xs sm:text-sm font-cyber text-slate-300 tracking-widest -rotate-12 scale-125"></div>
+
+    <!-- 中性作答能量閃光層 -->
+    <div id="neutralFlash" class="fixed inset-0 pointer-events-none z-10 opacity-0"
+         style="background: radial-gradient(circle at 50% 60%, rgba(56, 189, 248, 0.55) 0%, rgba(168, 85, 247, 0.25) 45%, transparent 75%);"></div>
+
+    <!-- HUD 頂部資訊列（遊戲中顯示） -->
+    <header id="hudHeader" class="hidden fixed top-0 left-0 right-0 z-20 px-3 sm:px-6 pt-3 flex items-center justify-between gap-2 pointer-events-none">
+        <!-- 左側：題號進度與考生姓名 -->
+        <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+            <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl px-3 py-1.5 backdrop-blur-md shadow-lg">
+                <div class="text-[10px] sm:text-xs text-cyan-400 tracking-wider uppercase font-semibold">Progress</div>
+                <div class="font-cyber text-sm sm:text-lg font-bold text-white leading-tight">
+                    <span id="hudQIndex">1</span> <span class="text-slate-400 text-xs sm:text-sm">/ 20</span>
+                </div>
+            </div>
+            <div class="hidden sm:block bg-slate-900/75 border border-slate-700/60 rounded-xl px-3 py-1.5 backdrop-blur-md">
+                <div class="text-[10px] text-slate-400">考生</div>
+                <div id="hudStudentName" class="text-sm font-bold text-slate-100 truncate max-w-[140px]">-</div>
+            </div>
+        </div>
+
+        <!-- 右側：60分鐘倒數計時與靜音切換 -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="muteBtn" type="button" title="音效開關"
+                class="bg-slate-900/80 hover:bg-slate-800 border border-slate-600/60 rounded-xl p-2 sm:p-2.5 text-slate-200 backdrop-blur-md transition cursor-pointer">
+                <svg id="iconSoundOn" class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <svg id="iconSoundOff" class="w-5 h-5 text-slate-500 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/>
+                </svg>
+            </button>
+            <div id="timerBox" class="bg-slate-900/85 border border-amber-500/40 rounded-xl px-3 sm:px-4 py-1.5 backdrop-blur-md shadow-lg text-right">
+                <div class="text-[10px] text-amber-300/90 tracking-wider uppercase font-semibold">剩餘時間</div>
+                <div id="timerDisplay" class="font-cyber text-base sm:text-xl font-bold text-amber-300 leading-tight">60:00</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 懸浮題目面板（位於跑道上方，不遮擋角色） -->
+    <div id="questionPanel" class="hidden fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-4xl pointer-events-none">
+        <div class="bg-slate-950/82 border border-cyan-400/35 rounded-2xl px-4 py-3 sm:px-6 sm:py-4 backdrop-blur-md shadow-[0_10px_35px_rgba(0,0,0,0.65)]">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-cyan-300 tracking-wide">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                    <span id="qBadgeText">第 1 題</span>
+                </span>
+                <span class="text-[10px] sm:text-[11px] text-slate-400">左右滑換跑道 · 上滑衝刺作答</span>
+            </div>
+            <h2 id="questionText" class="text-sm sm:text-lg md:text-xl font-bold text-white leading-snug sm:leading-relaxed tracking-wide">
+                題目載入中...
+            </h2>
+        </div>
+    </div>
+
+    <!-- 底部 4 跑道選項互動區（手機直式大按鈕與滑動區） -->
+    <div id="optionsDock" class="hidden fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[96%] max-w-5xl pb-[env(safe-area-inset-bottom)]">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3" id="optionsGrid">
+            <!-- JS 動態生成 4 個選項按鈕 -->
+        </div>
+        <div class="mt-2.5 flex items-center justify-center gap-2">
+            <button id="boostBtn" type="button"
+                class="w-full sm:w-auto px-8 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 active:scale-[0.97] text-white font-black text-base tracking-wider shadow-[0_0_24px_rgba(6,182,212,0.45)] transition cursor-pointer flex items-center justify-center gap-2">
+                <span>衝刺答題 (上滑穿過閘門)</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 1. 開場登入畫面 -->
+    <section id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-slate-950/90 via-[#0b1020]/92 to-slate-950/95 backdrop-blur-sm">
+        <div class="w-full max-w-xl bg-slate-900/90 border border-cyan-500/35 rounded-3xl p-6 sm:p-8 shadow-[0_0_50px_rgba(8,145,178,0.2)]">
+            <div class="text-center mb-6">
+                <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-xs font-bold tracking-widest mb-3">
+                    FINAL EXAM · TEMPLE RUN MODE
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight">
+                    計算機概論期末考
+                </h1>
+                <p class="text-cyan-300 font-bold text-base sm:text-lg mt-1 tracking-wide">
+                    資訊神廟跑酷 (Temple Run Final Exam)
+                </p>
+            </div>
+
+            <!-- 考試規則卡片 -->
+            <div class="bg-slate-950/75 border border-slate-700/70 rounded-2xl p-4 sm:p-5 mb-6 space-y-2.5 text-sm text-slate-300">
+                <div class="flex items-start gap-2.5">
+                    <span class="text-cyan-400 font-bold">01</span>
+                    <span>本測驗共 <strong class="text-white">20 題</strong>（每題 5 分，滿分 100 分），題目與選項皆為<strong class="text-white">隨機打亂</strong>。</span>
+                </div>
+                <div class="flex items-start gap-2.5">
+                    <span class="text-cyan-400 font-bold">02</span>
+                    <span>限時 <strong class="text-amber-300">60 分鐘</strong>，進入畫面即啟動倒數；時間歸零將自動結算並鎖定關閉。</span>
+                </div>
+                <div class="flex items-start gap-2.5">
+                    <span class="text-cyan-400 font-bold">03</span>
+                    <span>跑酷模式<strong class="text-emerald-300">不會死亡</strong>，穿過閘門後直接前進下一題；作答過程中<strong class="text-white">不顯示對錯與解析</strong>。</span>
+                </div>
+                <div class="flex items-start gap-2.5">
+                    <span class="text-rose-400 font-bold">04</span>
+                    <span>已啟用<strong class="text-rose-300">防截圖與防切出保護</strong>，偵測到截圖或視窗失焦將立即黑屏鎖定。</span>
+                </div>
+            </div>
+
+            <!-- 考生姓名輸入 -->
+            <form id="startForm" class="space-y-4">
+                <div>
+                    <label for="studentNameInput" class="block text-sm font-bold text-slate-200 mb-1.5">
+                        考生姓名 <span class="text-rose-400">*</span>
+                    </label>
+                    <input id="studentNameInput" type="text" required autocomplete="off" maxlength="30"
+                        placeholder="請輸入您的真實姓名（必填）"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-600 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/30 outline-none text-white text-base transition select-text"
+                        style="user-select: text; -webkit-user-select: text;">
+                    <p id="nameError" class="hidden text-xs text-rose-400 mt-1.5 font-medium">請先輸入考生姓名再開始測驗！</p>
+                </div>
+
+                <button type="submit"
+                    class="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 active:scale-[0.99] text-white font-black text-lg tracking-widest shadow-[0_0_25px_rgba(6,182,212,0.4)] transition cursor-pointer">
+                    開始測驗
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- 2. 結算畫面（嚴格遵守：只顯示姓名、總分、完成時間） -->
+    <section id="resultScreen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/92 backdrop-blur-md">
+        <div class="w-full max-w-md bg-slate-900/95 border border-cyan-500/40 rounded-3xl p-8 text-center shadow-[0_0_60px_rgba(8,145,178,0.25)]">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 mb-5">
+                <svg class="w-9 h-9 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">測驗完成</h2>
+            <p class="text-slate-400 text-sm mb-6">感謝作答，以下為您的期末考成績結算</p>
+
+            <div class="bg-slate-950/80 border border-slate-700/80 rounded-2xl p-6 space-y-5 mb-6">
+                <div>
+                    <div class="text-xs text-slate-400 uppercase tracking-widest mb-1">考生姓名</div>
+                    <div id="resName" class="text-xl font-bold text-white">-</div>
+                </div>
+                <div class="border-t border-slate-800 pt-5">
+                    <div class="text-xs text-cyan-400 uppercase tracking-widest mb-1">測驗總分</div>
+                    <div id="resScore" class="font-cyber text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-indigo-300">
+                        0 / 100
+                    </div>
+                </div>
+                <div class="border-t border-slate-800 pt-4">
+                    <div class="text-xs text-slate-400 uppercase tracking-widest mb-1">完成時間</div>
+                    <div id="resTime" class="font-cyber text-lg font-bold text-amber-300">00:00</div>
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-500">依考試規定，本測驗不提供答題明細、正確答案或解析。</p>
+        </div>
+    </section>
+
+    <!-- 3. 時間歸零自動關閉終端畫面 -->
+    <section id="timeoutScreen" class="hidden fixed inset-0 z-[9000] flex items-center justify-center p-6 bg-black text-center">
+        <div class="w-full max-w-lg border border-red-600/60 bg-slate-950 rounded-2xl p-8 shadow-[0_0_50px_rgba(220,38,38,0.25)]">
+            <div class="text-red-500 font-cyber text-sm tracking-widest uppercase mb-2">SYSTEM LOCKED</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-red-400 mb-3">考試時間已結束，網站已自動關閉</h2>
+            <p class="text-slate-400 text-sm mb-6">60 分鐘作答時間已屆滿，系統已停止作答並完成自動計分。</p>
+            <div class="bg-black/70 border border-slate-800 rounded-xl p-5 space-y-3">
+                <div>
+                    <span class="text-xs text-slate-500 block">考生姓名</span>
+                    <span id="toName" class="text-lg font-bold text-white">-</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-500 block">自動計分總分</span>
+                    <span id="toScore" class="font-cyber text-4xl font-bold text-red-400">0 / 100</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. 防截圖黑屏保護層 (最高層級) -->
+    <div id="blackoutOverlay" class="hidden fixed inset-0 z-[99999] bg-black flex flex-col items-center justify-center p-6 text-center cursor-pointer">
+        <div class="max-w-md space-y-4">
+            <div class="w-12 h-12 mx-auto rounded-full border-2 border-white/60 flex items-center justify-center text-white font-bold text-xl">!</div>
+            <p class="text-white text-lg sm:text-xl font-bold leading-relaxed tracking-wide">
+                偵測到截圖或離開視窗行為，畫面已保護黑屏！請點擊返回考試
+            </p>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+         * 一、完整 20 題題庫（嚴格依照需求內建）
+         * ========================================================= */
+        const QUESTION_BANK = [
+            {
+                q: "根據 Peter Denning 的說法，計算機科學（Computer Science）最根本的問題是什麼？",
+                answer: "什麼可以被自動化？（What can be automated?）",
+                distractors: ["如何讓電腦變小？", "什麼是人工智慧？", "如何儲存最多資料？"]
+            },
+            {
+                q: "提出通用圖靈機（Universal Turing Machine）概念，被視為現代電腦理論基礎的學者是誰？",
+                answer: "Alan Turing（1937年）",
+                distractors: ["John von Neumann（1945年）", "Blaise Pascal（17世紀）", "Charles Babbage（1823年）"]
+            },
+            {
+                q: "馮紐曼架構（von Neumann model）最核心的『內儲程式（Stored Program）』概念是指什麼？",
+                answer: "程式與資料皆以二進位格式共同儲存在記憶體中",
+                distractors: ["程式必須用外部開關與接線來實作", "只有資料可以存在記憶體，程式存在硬碟", "程式只能以十進位方式儲存"]
+            },
+            {
+                q: "以下哪一項『不是』馮紐曼模型中硬體的四個子系統之一？",
+                answer: "作業系統（Operating System）",
+                distractors: ["記憶體（Memory）", "算術邏輯單元（ALU）", "控制單元（Control Unit）"]
+            },
+            {
+                q: "電腦歷史中，第一代電腦（約 1950–1959）主要使用哪一種電子元件？",
+                answer: "真空管（Vacuum Tubes）",
+                distractors: ["電晶體（Transistors）", "積體電路（Integrated Circuits）", "超大型積體電路（VLSI）"]
+            },
+            {
+                q: "第二代電腦（約 1959–1965）開始使用電晶體取代真空管，並發明了哪兩種高階程式語言？",
+                answer: "FORTRAN 與 COBOL",
+                distractors: ["Python 與 Java", "C 與 C++", "HTML 與 JavaScript"]
+            },
+            {
+                q: "在 4 位元（4-bit）的無號整數（Unsigned representation）中，最大可以表示的數值是多少？",
+                answer: "15",
+                distractors: ["16", "7", "8"]
+            },
+            {
+                q: "現代電腦幾乎都使用哪一種表示法來儲存帶符號整數（signed integer），且只有一種 0 的表示方式？",
+                answer: "二補數表示法（Two's complement）",
+                distractors: ["符號與大小表示法（Sign-and-magnitude）", "無號整數表示法（Unsigned）", "浮點數表示法（Floating-point）"]
+            },
+            {
+                q: "將 8 位元二進位整數 00110110 取一補數（One's complement）後的結果為何？",
+                answer: "11001001",
+                distractors: ["11001010", "00110111", "10110110"]
+            },
+            {
+                q: "IEEE 754 單精度（Single precision, 32 bits）浮點數格式中，Sign、Exponent、Mantissa 各佔多少位元？",
+                answer: "1 bit, 8 bits, 23 bits",
+                distractors: ["1 bit, 11 bits, 52 bits", "2 bits, 8 bits, 22 bits", "1 bit, 7 bits, 24 bits"]
+            },
+            {
+                q: "將類比音訊（Analog audio）轉存為數位資料的三個主要步驟依序為何？",
+                answer: "取樣（Sampling）→ 量化（Quantization）→ 編碼（Encoding）",
+                distractors: ["壓縮（Compression）→ 加密（Encryption）→ 編碼（Encoding）", "編碼（Encoding）→ 取樣（Sampling）→ 量化（Quantization）", "掃描（Scanning）→ 量化（Quantization）→ 輸出（Output）"]
+            },
+            {
+                q: "影像儲存中，全彩（True-Color）編碼每個像素（pixel）使用多少位元來表示紅、綠、藍（RGB）？",
+                answer: "24 bits（RGB 各 8 bits）",
+                distractors: ["8 bits", "16 bits", "32 bits（不含透明度）"]
+            },
+            {
+                q: "若想用遮罩（Mask）將一個 8 位元樣式的最左邊 5 個位元『清除（unset/clear）為 0』，應使用哪種邏輯運算與遮罩？",
+                answer: "AND 運算，遮罩 00000111",
+                distractors: ["OR 運算，遮罩 11111000", "XOR 運算，遮罩 11111000", "AND 運算，遮罩 11111000"]
+            },
+            {
+                q: "對二進位樣式 10011000 執行『邏輯左移（Logical left shift）』1 位元後，結果為何？",
+                answer: "00110000",
+                distractors: ["00110001", "01001100", "11001100"]
+            },
+            {
+                q: "對二補數格式的帶符號整數執行『算術右移（Arithmetic right shift）』1 位元，相當於進行什麼運算？",
+                answer: "除以 2（並保留最左邊的符號位元）",
+                distractors: ["乘以 2", "取反轉（NOT）", "清除為 0"]
+            },
+            {
+                q: "CPU 執行指令的機器週期（Machine cycle）包含哪三個階段？",
+                answer: "擷取（Fetch）→ 解碼（Decode）→ 執行（Execute）",
+                distractors: ["輸入（Input）→ 儲存（Store）→ 輸出（Output）", "讀取（Read）→ 計算（Compute）→ 寫入（Write）", "載入（Load）→ 編譯（Compile）→ 執行（Execute）"]
+            },
+            {
+                q: "關於 RAM 與 ROM 的比較，以下哪一項敘述正確？",
+                answer: "RAM 是揮發性（斷電後資料遺失），ROM 是非揮發性",
+                distractors: ["RAM 只能讀取不能寫入", "ROM 斷電後資料會全部遺失", "DRAM 不需要週期性更新（refresh）"]
+            },
+            {
+                q: "現代電腦用來同時重疊執行多道指令的不同階段（例如同時 Fetch、Decode、Execute）以提升吞吐量（throughput）的技術稱為什麼？",
+                answer: "管線化（Pipelining）",
+                distractors: ["快取記憶體（Cache memory）", "直接記憶體存取（DMA）", "隔離式 I/O（Isolated I/O）"]
+            },
+            {
+                q: "在結構化程式設計與演算法中，『三個基本結構（Three constructs）』是哪三個？",
+                answer: "循序（Sequence）、決策／選擇（Decision）、重複／迴圈（Repetition）",
+                distractors: ["輸入（Input）、處理（Process）、輸出（Output）", "陣列（Array）、紀錄（Record）、鏈結串列（Linked list）", "排序（Sorting）、搜尋（Searching）、遞迴（Recursion）"]
+            },
+            {
+                q: "比較陣列（Array）與鏈結串列（Linked list），若需要『頻繁進行大量插入與刪除』，哪一種資料結構更合適？",
+                answer: "鏈結串列（Linked list）",
+                distractors: ["一維陣列（1D Array）", "二維陣列（2D Array）", "兩者效率完全相同"]
+            }
+        ];
+
+        const LANE_LABELS = ["A", "B", "C", "D"];
+        const TOTAL_EXAM_SECONDS = 3600; // 60 分鐘
+
+        /* =========================================================
+         * 二、遊戲與考試狀態管理
+         * ========================================================= */
+        const state = {
+            phase: "start", // start | playing | finished | timeout
+            studentName: "",
+            questions: [],
+            currentIndex: 0,
+            correctCount: 0,
+            answeredCount: 0,
+            remainingSeconds: TOTAL_EXAM_SECONDS,
+            examStartTimestamp: null,
+            timerInterval: null,
+            isMuted: false,
+            isBlackout: false,
+
+            // 跑酷物理與視覺
+            currentLane: 1,       // 目標跑道 0~3
+            visualLane: 1,        // 平滑插值中的角色位置
+            gateZ: 1.0,           // 閘門距離 1.0 (遠處) -> 0.0 (角色位置)
+            speed: 0.16,          // 基礎前進速度（慢速讓考生安心閱讀）
+            boostTimer: 0,        // 衝刺加速殘留時間
+            isTransitioning: false,
+            worldScroll: 0,
+            particles: [],
+            speedLines: [],
+            runCycle: 0
+        };
+
+        /* =========================================================
+         * 三、Web Audio API 音效合成（中性回饋，不提示對錯）
+         * ========================================================= */
+        let audioCtx = null;
+        function ensureAudio() {
+            if (state.isMuted) return null;
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) audioCtx = new Ctx();
+            }
+            if (audioCtx && audioCtx.state === "suspended") {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function playMoveSound() {
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(260, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(420, ctx.currentTime + 0.06);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.08);
+        }
+
+        function playGatePassSound() {
+            const ctx = ensureAudio();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            // 中性能量吸收和弦
+            [392, 523.25].forEach((freq, i) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(freq, now + i * 0.03);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.4, now + 0.25);
+                gain.gain.setValueAtTime(0.11, now + i * 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + i * 0.03);
+                osc.stop(now + 0.32);
+            });
+        }
+
+        /* =========================================================
+         * 四、Fisher-Yates 洗牌演算法（同時打亂題目與選項）
+         * ========================================================= */
+        function shuffleArray(arr) {
+            const a = arr.slice();
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function prepareShuffledQuestions() {
+            const shuffledQs = shuffleArray(QUESTION_BANK);
+            return shuffledQs.map(item => {
+                const rawOptions = [
+                    { text: item.answer, isCorrect: true },
+                    ...item.distractors.map(d => ({ text: d, isCorrect: false }))
+                ];
+                const shuffledOptions = shuffleArray(rawOptions);
+                const correctIndex = shuffledOptions.findIndex(o => o.isCorrect);
+                return {
+                    q: item.q,
+                    options: shuffledOptions.map(o => o.text),
+                    correctIndex: correctIndex
+                };
+            });
+        }
+
+        /* =========================================================
+         * 五、DOM 參考
+         * ========================================================= */
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const startScreen = document.getElementById("startScreen");
+        const resultScreen = document.getElementById("resultScreen");
+        const timeoutScreen = document.getElementById("timeoutScreen");
+        const blackoutOverlay = document.getElementById("blackoutOverlay");
+        const neutralFlash = document.getElementById("neutralFlash");
+
+        const hudHeader = document.getElementById("hudHeader");
+        const questionPanel = document.getElementById("questionPanel");
+        const optionsDock = document.getElementById("optionsDock");
+        const watermarkLayer = document.getElementById("watermarkLayer");
+        const hudQIndex = document.getElementById("hudQIndex");
+        const hudStudentName = document.getElementById("hudStudentName");
+        const timerBox = document.getElementById("timerBox");
+        const timerDisplay = document.getElementById("timerDisplay");
+        const qBadgeText = document.getElementById("qBadgeText");
+        const questionText = document.getElementById("questionText");
+        const optionsGrid = document.getElementById("optionsGrid");
+
+        /* =========================================================
+         * 六、響應式 Canvas 尺寸調整
+         * ========================================================= */
+        let viewW = window.innerWidth;
+        let viewH = window.innerHeight;
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            viewW = window.innerWidth;
+            viewH = window.innerHeight;
+            canvas.width = Math.floor(viewW * dpr);
+            canvas.height = Math.floor(viewH * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+
+        /* =========================================================
+         * 七、60 分鐘倒數計時器（打開網頁即啟動）
+         * ========================================================= */
+        function formatMMSS(sec) {
+            const s = Math.max(0, Math.floor(sec));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+        }
+
+        function updateTimerUI() {
+            timerDisplay.textContent = formatMMSS(state.remainingSeconds);
+            if (state.remainingSeconds <= 300) {
+                timerBox.classList.add("timer-danger");
+            }
+        }
+
+        function startGlobalTimer() {
+            if (state.timerInterval) return;
+            updateTimerUI();
+            state.timerInterval = setInterval(() => {
+                if (state.phase === "finished" || state.phase === "timeout") {
+                    clearInterval(state.timerInterval);
+                    return;
+                }
+                state.remainingSeconds -= 1;
+                updateTimerUI();
+                if (state.remainingSeconds <= 0) {
+                    handleExamTimeout();
+                }
+            }, 1000);
+        }
+
+        function handleExamTimeout() {
+            state.phase = "timeout";
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            hudHeader.classList.add("hidden");
+            questionPanel.classList.add("hidden");
+            optionsDock.classList.add("hidden");
+            startScreen.classList.add("hidden");
+            resultScreen.classList.add("hidden");
+
+            const score = state.correctCount * 5;
+            document.getElementById("toName").textContent = state.studentName || "未登入考生";
+            document.getElementById("toScore").textContent = `${score} / 100`;
+            timeoutScreen.classList.remove("hidden");
+
+            // 嘗試自動關閉視窗
+            try { window.close(); } catch (e) {}
+        }
+
+        /* =========================================================
+         * 八、防截圖與防切出黑屏保護機制
+         * ========================================================= */
+        function triggerBlackout(isPrintScreen = false) {
+            if (state.phase === "timeout") return;
+            if (isPrintScreen && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText("").catch(() => {});
+            }
+            state.isBlackout = true;
+            blackoutOverlay.classList.remove("hidden");
+        }
+
+        blackoutOverlay.addEventListener("click", () => {
+            state.isBlackout = false;
+            blackoutOverlay.classList.add("hidden");
+        });
+
+        // 停用右鍵、選取、拖曳
+        document.addEventListener("contextmenu", e => e.preventDefault());
+        document.addEventListener("dragstart", e => e.preventDefault());
+        document.addEventListener("selectstart", e => {
+            if (e.target && e.target.id === "studentNameInput") return;
+            e.preventDefault();
+        });
+
+        // 視窗失焦與切換分頁偵測
+        window.addEventListener("blur", () => {
+            if (state.phase === "playing") triggerBlackout(false);
+        });
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden && state.phase === "playing") {
+                triggerBlackout(false);
+            }
+        });
+
+        // 快捷鍵偵測：截圖、列印、開發者工具
+        window.addEventListener("keydown", e => {
+            const key = e.key;
+            const lower = key.toLowerCase();
+            const isPrintScreen = key === "PrintScreen";
+            const isMacShot = e.metaKey && e.shiftKey && ["3", "4", "5"].includes(key);
+            const isWinShot = (e.ctrlKey || e.metaKey) && e.shiftKey && lower === "s";
+            const isPrint = (e.ctrlKey || e.metaKey) && lower === "p";
+            const isDevTools = key === "F12" || ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c"].includes(lower));
+
+            if (isPrintScreen || isMacShot || isWinShot || isPrint || isDevTools) {
+                e.preventDefault();
+                triggerBlackout(isPrintScreen);
+                return;
+            }
+
+            // 遊戲操控
+            if (state.phase !== "playing" || state.isBlackout || state.isTransitioning) return;
+
+            if (key === "ArrowLeft" || lower === "a") {
+                e.preventDefault();
+                selectLane(Math.max(0, state.currentLane - 1));
+            } else if (key === "ArrowRight" || lower === "d") {
+                e.preventDefault();
+                selectLane(Math.min(3, state.currentLane + 1));
+            } else if (key === "Enter" || key === " " || key === "ArrowUp" || lower === "w") {
+                e.preventDefault();
+                boostThroughGate();
+            }
+        });
+
+        /* =========================================================
+         * 九、題目渲染與作答推進（不會死亡、無對錯提示）
+         * ========================================================= */
+        function renderCurrentQuestion() {
+            const qObj = state.questions[state.currentIndex];
+            if (!qObj) return;
+            hudQIndex.textContent = String(state.currentIndex + 1);
+            qBadgeText.textContent = `第 ${state.currentIndex + 1} 題`;
+            questionText.textContent = qObj.q;
+
+            optionsGrid.innerHTML = "";
+            qObj.options.forEach((optText, idx) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = `lane-btn text-left rounded-xl border border-slate-600/70 bg-slate-900/80 px-3 py-2.5 sm:py-3 text-slate-100 cursor-pointer flex items-start gap-2 ${idx === state.currentLane ? "active" : ""}`;
+                btn.innerHTML = `
+                    <span class="shrink-0 w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-cyber text-xs font-bold flex items-center justify-center mt-0.5">${LANE_LABELS[idx]}</span>
+                    <span class="text-xs sm:text-sm font-medium leading-snug">${optText}</span>
+                `;
+                btn.addEventListener("click", () => {
+                    if (state.phase !== "playing" || state.isTransitioning) return;
+                    if (state.currentLane === idx) {
+                        boostThroughGate();
+                    } else {
+                        selectLane(idx);
+                    }
+                });
+                optionsGrid.appendChild(btn);
+            });
+        }
+
+        function updateLaneButtonHighlight() {
+            const buttons = optionsGrid.querySelectorAll(".lane-btn");
+            buttons.forEach((btn, idx) => {
+                if (idx === state.currentLane) btn.classList.add("active");
+                else btn.classList.remove("active");
+            });
+        }
+
+        function selectLane(laneIdx) {
+            if (laneIdx === state.currentLane) return;
+            state.currentLane = laneIdx;
+            updateLaneButtonHighlight();
+            playMoveSound();
+            if (navigator.vibrate) navigator.vibrate(25);
+        }
+
+        function spawnNeutralBurst(screenX, screenY) {
+            const colors = ["#22d3ee", "#818cf8", "#c084fc", "#f8fafc", "#38bdf8"];
+            for (let i = 0; i < 48; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1.8 + Math.random() * 6.5;
+                state.particles.push({
+                    x: screenX,
+                    y: screenY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1.5,
+                    size: 2.5 + Math.random() * 4.5,
+                    life: 1.0,
+                    decay: 0.018 + Math.random() * 0.025,
+                    color: colors[i % colors.length]
+                });
+            }
+        }
+
+        function triggerNeutralFeedback() {
+            // 螢幕微震
+            document.body.classList.remove("shake");
+            void document.body.offsetWidth;
+            document.body.classList.add("shake");
+
+            // 中性光暈閃爍
+            neutralFlash.classList.remove("neutral-flash");
+            void neutralFlash.offsetWidth;
+            neutralFlash.classList.add("neutral-flash");
+
+            playGatePassSound();
+        }
+
+        function boostThroughGate() {
+            if (state.isTransitioning || state.phase !== "playing") return;
+            if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+            state.boostTimer = 0.35;
+            state.gateZ = 0.0; // 立即衝過閘門
+            handlePassGate();
+        }
+
+        function handlePassGate() {
+            if (state.isTransitioning || state.phase !== "playing") return;
+            state.isTransitioning = true;
+
+            // 計分（完全靜默記錄，絕不在畫面顯示對錯）
+            const qObj = state.questions[state.currentIndex];
+            if (qObj && state.currentLane === qObj.correctIndex) {
+                state.correctCount += 1;
+            }
+            state.answeredCount += 1;
+
+            // 粒子與震動回饋（完全中性）
+            const playerPos = project(getLaneWorldX(state.visualLane), 0.04);
+            spawnNeutralBurst(playerPos.x, playerPos.y - 30);
+            triggerNeutralFeedback();
+
+            setTimeout(() => {
+                if (state.phase !== "playing") return;
+                state.currentIndex += 1;
+                if (state.currentIndex >= state.questions.length) {
+                    finishExam();
+                } else {
+                    state.gateZ = 1.0;
+                    state.isTransitioning = false;
+                    renderCurrentQuestion();
+                }
+            }, 340);
+        }
+
+        function finishExam() {
+            state.phase = "finished";
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            hudHeader.classList.add("hidden");
+            questionPanel.classList.add("hidden");
+            optionsDock.classList.add("hidden");
+            watermarkLayer.classList.add("hidden");
+            const elapsedSec = Math.max(1, TOTAL_EXAM_SECONDS - state.remainingSeconds);
+            const score = state.correctCount * 5;
+
+            document.getElementById("resName").textContent = state.studentName;
+            document.getElementById("resScore").textContent = `${score} / 100`;
+            document.getElementById("resTime").textContent = formatMMSS(elapsedSec);
+
+            resultScreen.classList.remove("hidden");
+        }
+
+        /* =========================================================
+         * 十、偽 3D 透視跑道渲染引擎（HTML5 Canvas）
+         * ========================================================= */
+        function getLaneWorldX(laneFloat) {
+            // 4 條跑道對應世界座標 -1.5, -0.5, +0.5, +1.5
+            return laneFloat - 1.5;
+        }
+
+        function project(worldX, z) {
+            // z: 0 (玩家腳下) ~ 1 (地平線)
+            const horizonY = viewH * 0.30;
+            const bottomY = viewH * 0.86;
+            const depth = 1 / (1 + z * 4.2);
+            const perspective = (depth - (1 / 5.2)) / (1 - (1 / 5.2));
+            const y = horizonY + (bottomY - horizonY) * perspective;
+            const roadHalfWidthBottom = Math.min(viewW * 0.44, 420);
+            const x = viewW / 2 + worldX * (roadHalfWidthBottom / 2) * perspective;
+            return { x, y, scale: perspective };
+        }
+
+        function drawBackground() {
+            // 深色賽博古蹟夜空漸層
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, viewH * 0.45);
+            skyGrad.addColorStop(0, "#05070e");
+            skyGrad.addColorStop(0.6, "#0b132b");
+            skyGrad.addColorStop(1, "#1c1f3f");
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            // 遠方地平線能量光暈
+            const horizonY = viewH * 0.30;
+            const glow = ctx.createRadialGradient(viewW / 2, horizonY, 10, viewW / 2, horizonY, viewW * 0.55);
+            glow.addColorStop(0, "rgba(34, 211, 238, 0.25)");
+            glow.addColorStop(0.4, "rgba(99, 102, 241, 0.12)");
+            glow.addColorStop(1, "transparent");
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            // 地面底色
+            ctx.fillStyle = "#070b14";
+            ctx.fillRect(0, horizonY, viewW, viewH - horizonY);
+        }
+
+        function drawRoadAndPillars() {
+            const pBL = project(-2, 0);
+            const pBR = project(2, 0);
+            const pTL = project(-2, 1);
+            const pTR = project(2, 1);
+
+            // 跑道主體
+            const roadGrad = ctx.createLinearGradient(0, pTL.y, 0, pBL.y);
+            roadGrad.addColorStop(0, "#0f172a");
+            roadGrad.addColorStop(1, "#1e293b");
+            ctx.fillStyle = roadGrad;
+            ctx.beginPath();
+            ctx.moveTo(pTL.x, pTL.y);
+            ctx.lineTo(pTR.x, pTR.y);
+            ctx.lineTo(pBR.x, pBR.y);
+            ctx.lineTo(pBL.x, pBL.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // 動態地面橫線
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+            ctx.lineWidth = 1.5;
+            const numLines = 14;
+            for (let i = 0; i < numLines; i++) {
+                const z = (i / numLines + state.worldScroll) % 1;
+                const l = project(-2, z);
+                const r = project(2, z);
+                ctx.globalAlpha = Math.max(0.08, 1 - z);
+                ctx.beginPath();
+                ctx.moveTo(l.x, l.y);
+                ctx.lineTo(r.x, r.y);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+
+            // 4 條跑道分隔線
+            for (let lane = -2; lane <= 2; lane++) {
+                const near = project(lane, 0);
+                const far = project(lane, 1);
+                ctx.strokeStyle = (lane === -2 || lane === 2)
+                    ? "rgba(251, 191, 36, 0.65)" // 外側神廟金線
+                    : "rgba(34, 211, 238, 0.4)";  // 內側科技藍線
+                ctx.lineWidth = (lane === -2 || lane === 2) ? 3 : 1.5;
+                ctx.beginPath();
+                ctx.moveTo(far.x, far.y);
+                ctx.lineTo(near.x, near.y);
+                ctx.stroke();
+            }
+
+            // 兩側神廟石柱與火把
+            const pillarCount = 7;
+            for (let i = pillarCount - 1; i >= 0; i--) {
+                const z = (i / pillarCount + state.worldScroll * 0.7) % 1;
+                [-2.45, 2.45].forEach(wx => {
+                    const p = project(wx, z);
+                    const pw = 22 * p.scale;
+                    const ph = 135 * p.scale;
+                    ctx.fillStyle = "#111827";
+                    ctx.fillRect(p.x - pw / 2, p.y - ph, pw, ph);
+                    ctx.strokeStyle = "rgba(34, 211, 238, 0.25)";
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(p.x - pw / 2, p.y - ph, pw, ph);
+
+                    // 火把火焰
+                    const fSize = 10 * p.scale + Math.sin(performance.now() * 0.01 + i) * 2 * p.scale;
+                    const fg = ctx.createRadialGradient(p.x, p.y - ph - fSize * 0.4, 1, p.x, p.y - ph - fSize * 0.4, fSize * 1.8);
+                    fg.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+                    fg.addColorStop(0.45, "rgba(249, 115, 22, 0.7)");
+                    fg.addColorStop(1, "transparent");
+                    ctx.fillStyle = fg;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y - ph - fSize * 0.4, fSize * 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        }
+
+        function drawGates() {
+            if (state.phase !== "playing") return;
+            const z = state.gateZ;
+            for (let i = 0; i < 4; i++) {
+                const wx = getLaneWorldX(i);
+                const p = project(wx, z);
+                const gw = 118 * p.scale;
+                const gh = 86 * p.scale;
+                const isSelected = i === state.currentLane;
+
+                // 閘門發光底框
+                ctx.save();
+                ctx.fillStyle = isSelected
+                    ? "rgba(8, 145, 178, 0.48)"
+                    : "rgba(15, 23, 42, 0.65)";
+                ctx.strokeStyle = isSelected ? "#22d3ee" : "rgba(148, 163, 184, 0.55)";
+                ctx.lineWidth = isSelected ? 3 : 1.5;
+
+                const rx = p.x - gw / 2;
+                const ry = p.y - gh;
+                ctx.beginPath();
+                ctx.roundRect(rx, ry, gw, gh, 10 * p.scale);
+                ctx.fill();
+                ctx.stroke();
+
+                // 閘門字母 A / B / C / D
+                ctx.fillStyle = isSelected ? "#ecfeff" : "#94a3b8";
+                ctx.font = `800 ${Math.max(12, Math.floor(34 * p.scale))}px Orbitron, sans-serif`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(LANE_LABELS[i], p.x, ry + gh * 0.5);
+                ctx.restore();
+            }
+        }
+
+        function drawRunner() {
+            const p = project(getLaneWorldX(state.visualLane), 0.04);
+            const bob = Math.sin(state.runCycle) * 5;
+            const swing = Math.sin(state.runCycle) * 9;
+            const s = p.scale;
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+
+            // 腳下陰影
+            ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+            ctx.beginPath();
+            ctx.ellipse(0, 4 * s, 20 * s, 7 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 腿部擺動
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 6 * s;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(-6 * s, -22 * s + bob);
+            ctx.lineTo((-6 + swing * 0.5) * s, -2 * s);
+            ctx.moveTo(6 * s, -22 * s + bob);
+            ctx.lineTo((6 - swing * 0.5) * s, -2 * s);
+            ctx.stroke();
+
+            // 身體（賽博探險者披風感）
+            ctx.fillStyle = "#0ea5e9";
+            ctx.beginPath();
+            ctx.roundRect(-14 * s, -52 * s + bob, 28 * s, 32 * s, 8 * s);
+            ctx.fill();
+
+            // 能量背包
+            ctx.fillStyle = "#22d3ee";
+            ctx.fillRect(-10 * s, -48 * s + bob, 20 * s, 14 * s);
+
+            // 頭部
+            ctx.fillStyle = "#e2e8f0";
+            ctx.beginPath();
+            ctx.arc(0, -64 * s + bob, 11 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawParticlesAndSpeedLines(dt) {
+            // 衝刺速度線
+            if (state.boostTimer > 0) {
+                ctx.strokeStyle = "rgba(34, 211, 238, 0.35)";
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 12; i++) {
+                    const lx = Math.random() * viewW;
+                    const ly = Math.random() * viewH;
+                    ctx.beginPath();
+                    ctx.moveTo(lx, ly);
+                    ctx.lineTo(lx, ly + 60);
+                    ctx.stroke();
+                }
+            }
+
+            // 粒子爆炸更新與繪製
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.vy += 0.14;
+                pt.life -= pt.decay;
+                if (pt.life <= 0) {
+                    state.particles.splice(i, 1);
+                    continue;
+                }
+                ctx.globalAlpha = pt.life;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            if (!state.isBlackout) {
+                const speedMult = state.boostTimer > 0 ? 3.2 : 1.0;
+                if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - dt);
+
+                const activeSpeed = state.phase === "playing" ? state.speed * speedMult : 0.1;
+                state.worldScroll = (state.worldScroll + activeSpeed * dt * 2.4) % 1;
+                state.runCycle += dt * (state.phase === "playing" ? 13 * speedMult : 8);
+
+                // 平滑切換跑道
+                state.visualLane += (state.currentLane - state.visualLane) * Math.min(1, dt * 14);
+
+                drawBackground();
+                drawRoadAndPillars();
+                drawGates();
+                drawRunner();
+                drawParticlesAndSpeedLines(dt);
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /* =========================================================
+         * 十一、事件綁定與手機觸控滑動手勢引擎
+         * ========================================================= */
+        function updateWatermark() {
+            if (!state.studentName) return;
+            const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+            let html = "";
+            for (let i = 0; i < 12; i++) {
+                html += `<span class="whitespace-nowrap">${state.studentName} · ${nowStr}</span>`;
+            }
+            watermarkLayer.innerHTML = html;
+        }
+
+        // 觸控滑動手勢（左右滑切換跑道、向上滑衝刺答題）
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchActive = false;
+
+        document.addEventListener("touchstart", e => {
+            if (state.phase !== "playing" || state.isBlackout) return;
+            // 若點擊在輸入框上則不攔截
+            if (e.target && e.target.tagName === "INPUT") return;
+            const t = e.touches[0];
+            touchStartX = t.clientX;
+            touchStartY = t.clientY;
+            touchActive = true;
+        }, { passive: true });
+
+        document.addEventListener("touchend", e => {
+            if (!touchActive || state.phase !== "playing" || state.isBlackout || state.isTransitioning) return;
+            touchActive = false;
+            const t = e.changedTouches[0];
+            const dx = t.clientX - touchStartX;
+            const dy = t.clientY - touchStartY;
+            const absX = Math.abs(dx);
+            const absY = Math.abs(dy);
+            const threshold = 36; // 手勢觸發門檻 (px)
+
+            if (absX < threshold && absY < threshold) return;
+
+            if (absX > absY) {
+                // 水平滑動：切換跑道
+                if (dx < -threshold) {
+                    selectLane(Math.max(0, state.currentLane - 1));
+                } else if (dx > threshold) {
+                    selectLane(Math.min(3, state.currentLane + 1));
+                }
+            } else {
+                // 垂直向上滑動：衝刺答題
+                if (dy < -threshold) {
+                    boostThroughGate();
+                }
+            }
+        }, { passive: true });
+
+        document.getElementById("startForm").addEventListener("submit", e => {
+            e.preventDefault();
+            const input = document.getElementById("studentNameInput");
+            const nameErr = document.getElementById("nameError");
+            const trimmed = input.value.trim();
+            if (!trimmed) {
+                nameErr.classList.remove("hidden");
+                input.focus();
+                return;
+            }
+            nameErr.classList.add("hidden");
+
+            state.studentName = trimmed;
+            state.questions = prepareShuffledQuestions();
+            state.currentIndex = 0;
+            state.correctCount = 0;
+            state.answeredCount = 0;
+            state.currentLane = 1;
+            state.visualLane = 1;
+            state.gateZ = 0.72;
+            state.phase = "playing";
+            state.isTransitioning = false;
+
+            hudStudentName.textContent = state.studentName;
+            startScreen.classList.add("hidden");
+            hudHeader.classList.remove("hidden");
+            questionPanel.classList.remove("hidden");
+            optionsDock.classList.remove("hidden");
+            watermarkLayer.classList.remove("hidden");
+            updateWatermark();
+            setInterval(updateWatermark, 30000);
+
+            ensureAudio();
+            renderCurrentQuestion();
+        });
+
+        document.getElementById("boostBtn").addEventListener("click", () => {
+            if (state.phase === "playing" && !state.isTransitioning) {
+                boostThroughGate();
+            }
+        });
+
+        document.getElementById("muteBtn").addEventListener("click", () => {
+            state.isMuted = !state.isMuted;
+            document.getElementById("iconSoundOn").classList.toggle("hidden", state.isMuted);
+            document.getElementById("iconSoundOff").classList.toggle("hidden", !state.isMuted);
+        });
+
+        // 打開網頁即啟動 60 分鐘倒數與渲染迴圈
+        window.onload = function () {
+            startGlobalTimer();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>C/C++ 基礎程式設計期末考</title>
+  <style>
+    :root {
+      --bg-wood-1: #e6c699;
+      --bg-wood-2: #d4ad79;
+      --cardboard-light: #f4e2c6;
+      --cardboard-dark: #c9a06a;
+      --ink-dark: #2c1e12;
+      --accent-green: #58b947;
+      --accent-green-dark: #3d8a30;
+      --accent-orange: #f39c12;
+      --accent-red: #e74c3c;
+      --shadow-soft: 0 8px 24px rgba(44, 30, 18, 0.22);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      color: var(--ink-dark);
+      background-color: var(--bg-wood-1);
+      /* 紙箱與木紋實驗室風格背景（純 CSS 漸層，無需外部圖片） */
+      background-image:
+        repeating-linear-gradient(
+          90deg,
+          rgba(139, 94, 52, 0.06) 0px,
+          rgba(139, 94, 52, 0.06) 2px,
+          transparent 2px,
+          transparent 14px
+        ),
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 245, 225, 0.16) 0px,
+          rgba(255, 245, 225, 0.16) 1px,
+          transparent 1px,
+          transparent 48px
+        ),
+        radial-gradient(circle at 50% 20%, #f9ebd2 0%, #e1bc89 55%, #c5955a 100%);
+    }
+
+    /* 列印時完全隱藏內容 */
+    @media print {
+      body {
+        display: none !important;
+      }
+    }
+
+    /* 主容器 */
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px 12px;
+      gap: 8px;
+    }
+
+    /* 頂部 HUD 列 */
+    .hud-bar {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: linear-gradient(180deg, #fff8eb 0%, #f1dcb8 100%);
+      border: 3px solid #9e6b36;
+      border-radius: 16px;
+      box-shadow: 0 5px 0 #7b4f24, 0 8px 18px rgba(0, 0, 0, 0.18);
+      z-index: 20;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #fff;
+      border: 2px solid #c99a63;
+      color: #4a2f15;
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,0.06);
+      white-space: nowrap;
+    }
+
+    .timer-pill {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      min-width: 118px;
+      justify-content: center;
+    }
+
+    .timer-pill.warning {
+      background: #ffecea;
+      border-color: #e74c3c;
+      color: #c0392b;
+      animation: timerPulse 0.9s infinite alternate;
+    }
+
+    @keyframes timerPulse {
+      from { transform: scale(1); box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.35); }
+      to { transform: scale(1.05); box-shadow: 0 0 14px 3px rgba(231, 76, 60, 0.45); }
+    }
+
+    .icon-btn {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 2px solid #8a5a2b;
+      background: linear-gradient(180deg, #ffe29f 0%, #f5b942 100%);
+      color: #3d240b;
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      box-shadow: 0 3px 0 #8a5a2b;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #8a5a2b;
+    }
+
+    /* 題目卡片 */
+    .question-card {
+      width: 100%;
+      max-width: 1100px;
+      background: linear-gradient(180deg, #fffdf9 0%, #fcf4e3 100%);
+      border: 3px solid #9e6b36;
+      border-radius: var(--radius-lg);
+      padding: 12px 18px;
+      box-shadow: 0 6px 0 #7b4f24, var(--shadow-soft);
+      position: relative;
+      z-index: 15;
+    }
+
+    .question-badge {
+      display: inline-block;
+      background: #e67e22;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      letter-spacing: 0.04em;
+    }
+
+    .question-text {
+      margin: 0;
+      font-size: clamp(1rem, 2.2vw, 1.24rem);
+      font-weight: 800;
+      line-height: 1.48;
+      color: #24160a;
+    }
+
+    .question-text code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+      background: #efe3cf;
+      color: #8f2a14;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 0.94em;
+      border: 1px solid #d5ba92;
+    }
+
+    /* 物理舞台容器 */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 1100px;
+      flex: 1 1 auto;
+      min-height: 290px;
+      border-radius: 20px;
+      border: 4px solid #7b4f24;
+      box-shadow: inset 0 6px 24px rgba(74, 44, 15, 0.25), 0 8px 20px rgba(0,0,0,0.2);
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255, 249, 232, 0.9) 0%, rgba(235, 206, 158, 0.92) 70%, rgba(208, 166, 108, 0.96) 100%);
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* 提示浮標 */
+    .stage-hint {
+      position: absolute;
+      top: 10px;
+      right: 14px;
+      background: rgba(44, 30, 18, 0.72);
+      color: #fff6e5;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    /* 無障礙備用選項列 */
+    .options-bar {
+      width: 100%;
+      max-width: 1100px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      z-index: 15;
+    }
+
+    .opt-btn {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      padding: 9px 12px;
+      background: linear-gradient(180deg, #fffdf9 0%, #f5e5c7 100%);
+      border: 2.5px solid #9e6b36;
+      border-radius: 14px;
+      color: #2c1e12;
+      font-size: 0.88rem;
+      font-weight: 700;
+      line-height: 1.3;
+      box-shadow: 0 4px 0 #7b4f24;
+      transition: transform 0.1s ease, background 0.15s ease, opacity 0.2s ease;
+    }
+
+    .opt-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #fff8e2 0%, #ffe6a8 100%);
+      transform: translateY(-1px);
+    }
+
+    .opt-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #7b4f24;
+    }
+
+    .opt-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .opt-letter {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: #fff;
+      font-size: 0.9rem;
+      text-shadow: 0 1px 1px rgba(0,0,0,0.3);
+    }
+
+    .letter-A { background: linear-gradient(180deg, #ff7675, #d63031); }
+    .letter-B { background: linear-gradient(180deg, #74b9ff, #0984e3); }
+    .letter-C { background: linear-gradient(180deg, #55efc4, #00b894); }
+    .letter-D { background: linear-gradient(180deg, #ffeaa7, #e17055); }
+
+    .opt-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      word-break: break-word;
+    }
+
+    /* 覆蓋層（開始畫面、結算畫面、鎖定畫面） */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(52, 34, 16, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+    }
+
+    .overlay-screen.hidden {
+      display: none !important;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      background: linear-gradient(180deg, #fffdf8 0%, #f4e2c2 100%);
+      border: 4px solid #8a5a2b;
+      border-radius: 26px;
+      padding: 28px 26px;
+      text-align: center;
+      box-shadow: 0 10px 0 #633d19, 0 22px 48px rgba(0, 0, 0, 0.4);
+    }
+
+    .modal-title {
+      margin: 0 0 10px;
+      font-size: clamp(1.5rem, 4vw, 2.05rem);
+      font-weight: 900;
+      color: #3d240b;
+    }
+
+    .modal-subtitle {
+      margin: 0 0 18px;
+      font-size: 1rem;
+      color: #6b4623;
+      font-weight: 700;
+    }
+
+    .rules-list {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.8);
+      border: 2px dashed #c99a63;
+      border-radius: 16px;
+      padding: 14px 18px;
+      margin: 0 0 20px;
+      font-size: 0.96rem;
+      line-height: 1.65;
+      color: #3b2613;
+      font-weight: 600;
+    }
+
+    .rules-list ul {
+      margin: 6px 0 0;
+      padding-left: 20px;
+    }
+
+    .name-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 0 0 18px;
+      text-align: left;
+    }
+
+    .name-label {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #3d240b;
+    }
+
+    .name-input {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #24160a;
+      background: #ffffff;
+      border: 2.5px solid #8a5a2b;
+      border-radius: 14px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      box-shadow: inset 0 2px 6px rgba(44, 30, 18, 0.12);
+    }
+
+    .name-input:focus {
+      border-color: #48a636;
+      box-shadow: 0 0 0 3px rgba(72, 166, 54, 0.25);
+    }
+
+    .name-error {
+      min-height: 20px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #c0392b;
+    }
+
+    .candidate-badge {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: #fff3d6;
+      border: 2px solid #b57e46;
+      color: #4a2f15;
+      font-size: 0.95rem;
+      font-weight: 800;
+    }
+
+    .primary-btn {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 36px;
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: #fff;
+      background: linear-gradient(180deg, #6fd158 0%, #48a636 100%);
+      border: 3px solid #2e6f21;
+      border-radius: 999px;
+      box-shadow: 0 6px 0 #2e6f21, 0 10px 20px rgba(0, 0, 0, 0.25);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.04);
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #2e6f21;
+    }
+
+    .score-display {
+      font-size: clamp(2.8rem, 8vw, 4rem);
+      font-weight: 900;
+      color: #2f7a22;
+      margin: 10px 0;
+      text-shadow: 0 3px 0 rgba(47, 122, 34, 0.18);
+    }
+
+    /* 防截圖黑屏遮罩 */
+    #blackout-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: #000000;
+      z-index: 999999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #blackout-overlay.active {
+      display: flex !important;
+    }
+
+    #blackout-overlay h2 {
+      font-size: clamp(1.3rem, 3.6vw, 1.9rem);
+      margin: 0 0 12px;
+      font-weight: 800;
+    }
+
+    #blackout-overlay p {
+      font-size: 1rem;
+      color: #cccccc;
+      margin: 0 0 22px;
+      max-width: 480px;
+      line-height: 1.6;
+    }
+
+    #resume-btn {
+      cursor: pointer;
+      padding: 12px 28px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      background: #222222;
+      color: #ffffff;
+      transition: background 0.15s ease, opacity 0.2s ease;
+    }
+
+    #resume-btn:hover:not(:disabled) {
+      background: #3a3a3a;
+    }
+
+    #resume-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* RWD 手機調整 */
+    @media (max-width: 780px) {
+      .options-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .hud-pill {
+        font-size: 0.88rem;
+        padding: 5px 10px;
+      }
+      .timer-pill {
+        min-width: 96px;
+      }
+      .stage-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 主遊戲介面 -->
+  <div id="app">
+    <header class="hud-bar">
+      <div class="hud-pill" id="progressPill">第 1 / 25 題</div>
+      <div class="hud-pill" id="candidatePill">考生：未填寫</div>
+      <div class="hud-pill timer-pill" id="timerPill">⏱ 60:00</div>
+      <button class="icon-btn" id="soundToggleBtn" type="button" aria-label="切換音效">🔊 音效開</button>
+    </header>
+
+    <section class="question-card" aria-live="polite">
+      <span class="question-badge" id="questionBadge">C/C++ 基礎程式設計</span>
+      <p class="question-text" id="questionText">載入題目中...</p>
+    </section>
+
+    <main class="stage-wrap" id="stageWrap">
+      <canvas id="gameCanvas"></canvas>
+      <div class="stage-hint">✂️ 拖曳劃過繩索即可割斷</div>
+    </main>
+
+    <section class="options-bar" id="optionsBar" aria-label="選項備用按鈕">
+      <!-- 由 JS 動態填入 A/B/C/D 按鈕 -->
+    </section>
+  </div>
+
+  <!-- 開始畫面 -->
+  <div class="overlay-screen" id="startScreen">
+    <div class="modal-card">
+      <h1 class="modal-title">✂️ C/C++ 基礎程式設計期末考</h1>
+      <p class="modal-subtitle">Cut the Rope 互動測驗版 — 考生登入</p>
+      <div class="name-form">
+        <label class="name-label" for="candidateNameInput">考生姓名（或學號＋姓名，必填）</label>
+        <input
+          class="name-input"
+          id="candidateNameInput"
+          type="text"
+          maxlength="40"
+          placeholder="請輸入您的姓名 / 學號"
+          autocomplete="off"
+        />
+        <div class="name-error" id="nameErrorMsg" role="alert"></div>
+      </div>
+      <div class="rules-list">
+        <div><strong>考試與操作規則：</strong></div>
+        <ul>
+          <li>本測驗共 <strong>25 題</strong>，每次開啟皆會隨機打亂題目與選項順序。</li>
+          <li><strong>限時 1 小時</strong>（自網頁開啟當下立即開始倒數，歸零將自動關閉並鎖定）。</li>
+          <li>拖曳滑鼠或觸控劃過繩索，讓答案球掉入下方「C++ 編譯怪獸」嘴中（亦可使用下方按鈕作答）。</li>
+          <li>作答過程中<strong>無對錯提示與解析</strong>，全數完成後僅顯示考生姓名與最終總分。</li>
+          <li>系統已啟用<strong>防截圖與視窗離焦黑屏保護</strong>。</li>
+        </ul>
+      </div>
+      <button class="primary-btn" id="startExamBtn" type="button">開始測驗</button>
+    </div>
+  </div>
+
+  <!-- 結算畫面（僅顯示考生姓名與總分，無解析與對錯明細） -->
+  <div class="overlay-screen hidden" id="resultScreen">
+    <div class="modal-card">
+      <h2 class="modal-title">🎉 測驗完成</h2>
+      <div class="candidate-badge" id="resultCandidateName">考生：—</div>
+      <div class="score-display" id="finalScoreText">0 / 100 分</div>
+      <button class="primary-btn" id="retryBtn" type="button">重新挑戰</button>
+    </div>
+  </div>
+
+  <!-- 防截圖黑屏遮罩層 -->
+  <div id="blackout-overlay" role="alertdialog" aria-modal="true">
+    <h2>⚠️ 偵測到截圖或離開視窗行為，畫面已保護</h2>
+    <p id="blackoutMsg">為維護測驗公平性，畫面已暫時遮蔽。請確認回到測驗視窗後再繼續作答。</p>
+    <button id="resume-btn" type="button">返回作答</button>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ============================
+         1. 一小時倒數（網頁開啟瞬間開始）
+         ============================ */
+      const TOTAL_SECONDS = 3600;
+      const startTime = Date.now();
+      let examExpired = false;
+      let timerInterval = null;
+
+      const timerPill = document.getElementById("timerPill");
+      const progressPill = document.getElementById("progressPill");
+      const candidatePill = document.getElementById("candidatePill");
+      const soundToggleBtn = document.getElementById("soundToggleBtn");
+      const questionBadge = document.getElementById("questionBadge");
+      const questionText = document.getElementById("questionText");
+      const optionsBar = document.getElementById("optionsBar");
+      const startScreen = document.getElementById("startScreen");
+      const candidateNameInput = document.getElementById("candidateNameInput");
+      const nameErrorMsg = document.getElementById("nameErrorMsg");
+      const startExamBtn = document.getElementById("startExamBtn");
+      const resultScreen = document.getElementById("resultScreen");
+      const resultCandidateName = document.getElementById("resultCandidateName");
+      const finalScoreText = document.getElementById("finalScoreText");
+      const retryBtn = document.getElementById("retryBtn");
+      const blackoutOverlay = document.getElementById("blackout-overlay");
+      const blackoutMsg = document.getElementById("blackoutMsg");
+      const resumeBtn = document.getElementById("resume-btn");
+
+      let candidateName = "";
+      let lastWarningTickSec = -1;
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const mm = String(Math.floor(s / 60)).padStart(2, "0");
+        const ss = String(s % 60).padStart(2, "0");
+        return `${mm}:${ss}`;
+      }
+
+      function handleTimeExpired() {
+        if (examExpired) return;
+        examExpired = true;
+        if (timerInterval) clearInterval(timerInterval);
+        if (rafId) cancelAnimationFrame(rafId);
+
+        // 嘗試關閉視窗
+        try { window.close(); } catch (_) {}
+
+        // 永久鎖定畫面
+        document.body.innerHTML = `
+          <div style="
+            position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+            background:#1c140d;color:#f7e9d4;text-align:center;padding:24px;
+            font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;
+          ">
+            <div style="
+              max-width:520px;padding:34px 28px;border-radius:22px;
+              background:#2e2115;border:3px solid #a67442;
+              box-shadow:0 16px 40px rgba(0,0,0,0.5);
+            ">
+              <div style="font-size:3rem;margin-bottom:12px;">⌛</div>
+              <h1 style="margin:0 0 12px;font-size:1.8rem;">時間已到，考試系統已自動關閉</h1>
+              <p style="margin:0;color:#d9c3a5;line-height:1.7;font-size:1rem;">
+                一小時測驗時限已結束，系統已鎖定作答功能，無法再繼續作答或重新開始。
+              </p>
+            </div>
+          </div>
+        `;
+      }
+
+      function updateTimer() {
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        const remaining = TOTAL_SECONDS - elapsed;
+        if (remaining <= 0) {
+          timerPill.textContent = "⏱ 00:00";
+          handleTimeExpired();
+          return;
+        }
+        timerPill.textContent = `⏱ ${formatMMSS(remaining)}`;
+        if (remaining < 300) {
+          timerPill.classList.add("warning");
+          if (remaining <= 60 && remaining !== lastWarningTickSec) {
+            lastWarningTickSec = remaining;
+            playWarningTickSound();
+          }
+        } else {
+          timerPill.classList.remove("warning");
+        }
+      }
+
+      updateTimer();
+      timerInterval = setInterval(updateTimer, 1000);
+
+      /* ============================
+         2. 題庫（25 題完整 C/C++ 基礎）
+         ============================ */
+      const RAW_QUESTIONS = [
+        {
+          topic: "C 語言執行流程",
+          question: "將 C 原始程式（<code>.c</code>）轉換為目的檔（<code>.obj</code>），並將多個目的檔與函式庫結合成執行檔（<code>.exe</code>），依序需要哪兩個工具？",
+          correct: "編譯器（Compiler）→ 連結器（Linker）",
+          wrong: ["直譯器 → 載入器", "組譯器 → 除錯器", "編輯器 → 編譯器"]
+        },
+        {
+          topic: "資料型態大小",
+          question: "在常見 32/64 位元 C 編譯環境中，<code>double</code> 資料型態通常佔用多少 Bytes？",
+          correct: "8 Bytes",
+          wrong: ["4 Bytes", "2 Bytes", "1 Byte"]
+        },
+        {
+          topic: "整數除法與轉型",
+          question: "執行 <code>int a = 46, b = 5; double x = a / b;</code> 後，<code>x</code> 的值為何？",
+          correct: "9.0",
+          wrong: ["9.2", "9.5", "編譯錯誤"]
+        },
+        {
+          topic: "變數命名規則",
+          question: "以下哪一個是合法的 C 語言變數名稱？",
+          correct: "My_Apple",
+          wrong: ["My-Apple", "123a", "char"]
+        },
+        {
+          topic: "printf 修飾子",
+          question: "<code>printf(\"|%05d|\", 42);</code> 的輸出結果為何？",
+          correct: "|00042|",
+          wrong: ["|   42|", "|42   |", "|42000|"]
+        },
+        {
+          topic: "遞增運算子",
+          question: "若 <code>int a = 10; int b = a++;</code>，執行後 <code>a</code> 與 <code>b</code> 的值分別為何？",
+          correct: "a = 11, b = 10",
+          wrong: ["a = 11, b = 11", "a = 10, b = 10", "a = 10, b = 11"]
+        },
+        {
+          topic: "關係與指定運算子",
+          question: "在 <code>if (a = 6)</code> 與 <code>if (a == 6)</code> 中，哪一個用來「判斷 <code>a</code> 是否等於 6」？",
+          correct: "a == 6",
+          wrong: ["a = 6", "兩者皆可", "兩者皆非"]
+        },
+        {
+          topic: "條件運算子",
+          question: "<code>int ans = (res == 1) ? 'A' : 'B';</code> 當 <code>res</code> 為 <code>0</code> 時，<code>ans</code> 的值為何？",
+          correct: "'B'",
+          wrong: ["'A'", "0", "1"]
+        },
+        {
+          topic: "switch-case",
+          question: "在 <code>switch-case</code> 敘述中，若某個 <code>case</code> 結尾忘記寫 <code>break;</code>，會發生什麼事？",
+          correct: "會繼續執行下一個 case 的程式碼（fall-through）",
+          wrong: ["程式直接編譯錯誤", "自動跳出 switch", "程式立刻當機"]
+        },
+        {
+          topic: "for 迴圈",
+          question: "<code>for (i = 0; i < 10; i++)</code> 這個迴圈的本體總共會執行幾次？",
+          correct: "10 次",
+          wrong: ["9 次", "11 次", "無窮迴圈"]
+        },
+        {
+          topic: "while 與 do-while",
+          question: "關於 <code>while</code> 與 <code>do-while</code> 迴圈的差異，下列敘述何者正確？",
+          correct: "do-while 無論條件是否成立，至少會執行一次",
+          wrong: ["while 至少會執行一次", "do-while 不需要分號結尾", "兩者完全相同"]
+        },
+        {
+          topic: "break 與 continue",
+          question: "在迴圈中，<code>continue;</code> 指令的作用是什麼？",
+          correct: "跳過本次迴圈剩餘敘述，直接進行下一次迴圈條件判斷",
+          wrong: ["直接結束整個迴圈", "強制結束整個程式", "暫停等待使用者輸入"]
+        },
+        {
+          topic: "陣列索引",
+          question: "宣告 <code>int test[5];</code> 後，以下哪一個索引位置是<strong>不存在（越界）</strong>的？",
+          correct: "test[5]",
+          wrong: ["test[0]", "test[4]", "test[2]"]
+        },
+        {
+          topic: "陣列初始化",
+          question: "<code>int test[5] = {80, 60, 22};</code> 執行後，<code>test[3]</code> 與 <code>test[4]</code> 的值為何？",
+          correct: "皆為 0",
+          wrong: ["隨機垃圾值", "皆為 22", "編譯錯誤"]
+        },
+        {
+          topic: "陣列複製",
+          question: "宣告 <code>int a[5] = {1,2,3,4,5}, b[5];</code>，如何正確將 <code>a</code> 的內容複製到 <code>b</code>？",
+          correct: "memcpy(b, a, sizeof(int) * 5); 或使用迴圈逐一指定",
+          wrong: ["b = a;", "b == a;", "strcpy(b, a);"]
+        },
+        {
+          topic: "字元 ASCII 碼",
+          question: "在 ASCII 編碼中，大寫 <code>'A'</code> 與小寫 <code>'a'</code> 的數值分別是多少？",
+          correct: "'A' 是 65，'a' 是 97",
+          wrong: ["'A' 是 97，'a' 是 65", "'A' 是 48，'a' 是 97", "'A' 是 64，'a' 是 96"]
+        },
+        {
+          topic: "字串結束字元",
+          question: "在 C 語言中，字串 <code>\"Hello\"</code> 實際在記憶體中佔用幾個字元的空間（含結尾）？",
+          correct: "6 個（最後包含 '\\0'）",
+          wrong: ["5 個", "7 個", "4 個"]
+        },
+        {
+          topic: "字串比對函式",
+          question: "要判斷兩個字串 <code>a</code> 與 <code>b</code> 的內容是否完全相同，應該使用哪種寫法？",
+          correct: "strcmp(a, b) == 0",
+          wrong: ["a == b", "strcmp(a, b) == 1", "strcpy(a, b) == 0"]
+        },
+        {
+          topic: "緩衝區殘留",
+          question: "在 <code>scanf(\"%s\", a);</code> 之後若直接呼叫 <code>gets(b);</code>，常發生無法輸入的現象，原因為何？",
+          correct: "scanf 按下 Enter 後的換行字元殘留在輸入緩衝區 stdin 中",
+          wrong: ["gets 只能讀整數", "a 與 b 必須一樣長", "編譯器不允許連續輸入"]
+        },
+        {
+          topic: "指標取址與取值",
+          question: "若 <code>int a = 70; int *p = &a;</code>，則 <code>*p</code> 代表什麼？",
+          correct: "變數 a 的值（70）",
+          wrong: ["變數 a 的記憶體位址", "指標 p 自己的記憶體位址", "71"]
+        },
+        {
+          topic: "動態記憶體配置",
+          question: "使用 <code>malloc()</code> 配置記憶體後，若程式結束前未呼叫 <code>free()</code> 釋放，會造成什麼問題？",
+          correct: "記憶體洩漏（Memory Leak）",
+          wrong: ["語法錯誤", "堆疊溢位（Stack Overflow）", "整數溢位（Overflow）"]
+        },
+        {
+          topic: "懸空指標與避免",
+          question: "呼叫 <code>free(ptr);</code> 後，為了避免誤用懸空指標（Dangling Pointer），良好的習慣是接著執行什麼？",
+          correct: "ptr = NULL;",
+          wrong: ["*ptr = 0;", "delete ptr;", "再次呼叫 free(ptr);"]
+        },
+        {
+          topic: "傳值與傳址",
+          question: "若想寫一個 <code>swap</code> 函式交換 <code>main()</code> 中兩個變數 <code>num1</code> 與 <code>num2</code> 的值，應該使用哪種參數傳遞方式？",
+          correct: "傳址呼叫（Call by Address），傳入指標 &num1, &num2",
+          wrong: ["傳值呼叫（Call by Value），傳入 num1, num2", "使用 return 同時回傳兩個變數", "只能在 main() 裡寫"]
+        },
+        {
+          topic: "static 區域變數",
+          question: "在函式內宣告 <code>static int c = 0;</code> 的靜態區域變數，其生命週期為何？",
+          correct: "起於程式執行，終於程式結束（值會在多次呼叫間保留）",
+          wrong: ["每次呼叫函式都會重新歸零", "離開函式後立刻釋放", "只能在 main() 讀取"]
+        },
+        {
+          topic: "結構指標與開檔模式",
+          question: "存取結構指標 <code>p2</code> 的成員 <code>height</code> 應使用哪種語法？以及 <code>fopen(\"a.txt\", \"w\")</code> 若檔案已存在會如何？",
+          correct: "p2->height；原本內容會被覆蓋消失",
+          wrong: ["p2.height；會接續寫在檔案末端", "p2->height；會報錯無法開啟", "*p2.height；原本內容會保留"]
+        }
+      ];
+
+      // Fisher-Yates 洗牌演算法
+      function shuffle(array) {
+        const arr = array.slice();
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = arr[i];
+          arr[i] = arr[j];
+          arr[j] = temp;
+        }
+        return arr;
+      }
+
+      const LETTERS = ["A", "B", "C", "D"];
+      let quizQuestions = [];
+      let currentIndex = 0;
+      let score = 0;
+      let gameStarted = false;
+      let isTransitioning = false;
+      let activeTargetIndex = null;
+      let eatWatchdogTimer = null;
+      let fallbackAdvanceTimer = null;
+
+      function clearRoundTimers() {
+        if (eatWatchdogTimer) {
+          clearTimeout(eatWatchdogTimer);
+          eatWatchdogTimer = null;
+        }
+        if (fallbackAdvanceTimer) {
+          clearTimeout(fallbackAdvanceTimer);
+          fallbackAdvanceTimer = null;
+        }
+      }
+
+      function buildQuiz() {
+        const shuffledQ = shuffle(RAW_QUESTIONS);
+        quizQuestions = shuffledQ.map((q) => {
+          const rawOpts = [
+            { text: q.correct, isCorrect: true },
+            ...q.wrong.map((w) => ({ text: w, isCorrect: false }))
+          ];
+          const shuffledOpts = shuffle(rawOpts);
+          const correctIndex = shuffledOpts.findIndex((o) => o.isCorrect);
+          return {
+            topic: q.topic,
+            question: q.question,
+            options: shuffledOpts.map((o) => o.text),
+            correctIndex
+          };
+        });
+        currentIndex = 0;
+        score = 0;
+        isTransitioning = false;
+        activeTargetIndex = null;
+        clearRoundTimers();
+      }
+
+      /* ============================
+         3. Web Audio API 合成音效
+         ============================ */
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playSnipSound() {
+        if (!soundEnabled) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          // 清脆剪斷噪聲
+          const bufferSize = audioCtx.sampleRate * 0.08;
+          const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+          }
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = "highpass";
+          filter.frequency.setValueAtTime(1600, now);
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          noise.start(now);
+
+          // 高音叮一聲
+          const osc = audioCtx.createOscillator();
+          const og = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(1050, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.07);
+          og.gain.setValueAtTime(0.18, now);
+          og.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.connect(og);
+          og.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.075);
+        } catch (_) {}
+      }
+
+      function playChompSound() {
+        if (!soundEnabled) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } catch (_) {}
+      }
+
+      function playClickSound() {
+        if (!soundEnabled) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.045);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.055);
+        } catch (_) {}
+      }
+
+      function playWarningTickSound() {
+        if (!soundEnabled) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(880, now);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        } catch (_) {}
+      }
+
+      soundToggleBtn.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        soundToggleBtn.textContent = soundEnabled ? "🔊 音效開" : "🔇 音效關";
+        playClickSound();
+      });
+
+      /* ============================
+         4. Canvas 物理舞台與動畫
+         ============================ */
+      const canvas = document.getElementById("gameCanvas");
+      const stageWrap = document.getElementById("stageWrap");
+      const ctx = canvas.getContext("2d");
+
+      let W = 800;
+      let H = 420;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let rafId = null;
+      let lastTime = 0;
+
+      const BALL_COLORS = [
+        { main: "#ff6b6b", light: "#ffc4c4", dark: "#c0392b" },
+        { main: "#4dabf7", light: "#d0ebff", dark: "#1971c2" },
+        { main: "#51cf66", light: "#d3f9d8", dark: "#2b8a3e" },
+        { main: "#fcc419", light: "#fff3bf", dark: "#d9480f" }
+      ];
+
+      let nodes = []; // 4 顆繩索 + 答案球
+      let particles = [];
+      let slashTrail = [];
+      let isDragging = false;
+      let lastPointer = null;
+
+      // 怪獸狀態（中性接收/吞嚥動畫）
+      const monster = {
+        x: 400,
+        y: 360,
+        targetX: 400,
+        mouthOpen: 0, // 0~1
+        swallowTimer: 0,
+        chompAnim: 0,
+        blinkTimer: 2.5,
+        isBlinking: false
+      };
+
+      function resizeCanvas() {
+        const rect = stageWrap.getBoundingClientRect();
+        W = Math.max(300, rect.width);
+        H = Math.max(240, rect.height);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        monster.y = H - Math.min(54, H * 0.14);
+        monster.x = W / 2;
+        monster.targetX = W / 2;
+
+        if (nodes.length === 4) {
+          const beamY = 26;
+          const marginX = Math.max(58, W * 0.12);
+          const span = W - marginX * 2;
+          const ropeLen = Math.max(92, Math.min(H * 0.43, 185));
+          nodes.forEach((n, i) => {
+            n.anchorX = marginX + (span * i) / 3;
+            n.anchorY = beamY;
+            n.ropeLen = ropeLen;
+            if (!n.cut && !n.swallowed) {
+              n.x = n.anchorX + Math.sin(n.angle) * n.ropeLen;
+              n.y = n.anchorY + Math.cos(n.angle) * n.ropeLen;
+            }
+          });
+        }
+      }
+
+      function setupRoundEntities() {
+        const q = quizQuestions[currentIndex];
+        const beamY = 26;
+        const marginX = Math.max(58, W * 0.12);
+        const span = W - marginX * 2;
+        const ropeLen = Math.max(92, Math.min(H * 0.43, 185));
+        const radius = Math.max(26, Math.min(36, W / 22));
+
+        nodes = q.options.map((text, i) => {
+          const anchorX = marginX + (span * i) / 3;
+          const initAngle = (i % 2 === 0 ? 1 : -1) * (0.09 + Math.random() * 0.05);
+          return {
+            index: i,
+            letter: LETTERS[i],
+            text,
+            anchorX,
+            anchorY: beamY,
+            ropeLen,
+            radius,
+            angle: initAngle,
+            angVel: 0,
+            x: anchorX + Math.sin(initAngle) * ropeLen,
+            y: beamY + Math.cos(initAngle) * ropeLen,
+            vx: 0,
+            vy: 0,
+            cut: false,
+            snapProgress: 0,
+            swallowed: false,
+            color: BALL_COLORS[i]
+          };
+        });
+
+        monster.x = W / 2;
+        monster.targetX = W / 2;
+        monster.mouthOpen = 0;
+        monster.swallowTimer = 0;
+        monster.chompAnim = 0;
+        activeTargetIndex = null;
+        clearRoundTimers();
+        particles = [];
+        slashTrail = [];
+      }
+
+      function spawnParticles(x, y, color, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 70 + Math.random() * 210;
+          const life = 0.35 + Math.random() * 0.35;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 60,
+            size: 3 + Math.random() * 4.5,
+            color,
+            life,
+            maxLife: life
+          });
+        }
+      }
+
+      function consumeTargetOption(index) {
+        if (examExpired) return;
+        const n = nodes[index];
+        if (!n || n.swallowed) return;
+
+        n.cut = true;
+        n.swallowed = true;
+        n.x = monster.x;
+        n.y = monster.y + 10;
+        monster.mouthOpen = 0;
+        monster.chompAnim = 1;
+        monster.swallowTimer = Math.max(monster.swallowTimer, 0.55);
+
+        playChompSound();
+        spawnParticles(monster.x, monster.y - 4, n.color.main, 18);
+        spawnParticles(monster.x, monster.y - 10, "#fff5cc", 12);
+
+        if (!fallbackAdvanceTimer) {
+          fallbackAdvanceTimer = setTimeout(() => {
+            fallbackAdvanceTimer = null;
+            if (!examExpired && gameStarted) {
+              nextQuestion();
+            }
+          }, 680);
+        }
+      }
+
+      function cutRope(index, cutX, cutY) {
+        if (examExpired) return;
+        if (isTransitioning && activeTargetIndex !== null) {
+          return;
+        }
+
+        const n = nodes[index];
+        if (!n) return;
+
+        isTransitioning = true;
+        activeTargetIndex = index;
+        n.cut = true;
+        n.swallowed = false;
+        n.pullElapsed = 0;
+        n.startX = n.x;
+        n.startY = n.y;
+        n.cutX = cutX ?? n.anchorX;
+        n.cutY = cutY ?? (n.anchorY + n.ropeLen * 0.5);
+
+        // 立刻將怪獸移向所選選項方向並張嘴等待
+        monster.targetX = Math.max(75, Math.min(W - 75, n.x));
+        monster.mouthOpen = 1;
+
+        playSnipSound();
+        spawnParticles(n.cutX, n.cutY, "#fff8dc", 16);
+        spawnParticles(n.cutX, n.cutY, "#d9a05b", 10);
+
+        const btns = optionsBar.querySelectorAll("button");
+        btns.forEach((b) => (b.disabled = true));
+
+        const q = quizQuestions[currentIndex];
+        if (index === q.correctIndex) {
+          score += 4;
+        }
+
+        // 保底機制：450ms 內若尚未抵達怪獸嘴中，強制吞食並推進
+        clearRoundTimers();
+        eatWatchdogTimer = setTimeout(() => {
+          eatWatchdogTimer = null;
+          consumeTargetOption(index);
+        }, 450);
+      }
+
+      function segmentIntersects(x1, y1, x2, y2, x3, y3, x4, y4) {
+        const denom = (y4 - y3) * (x2 - x1) - (x4 - x3) * (y2 - y1);
+        if (Math.abs(denom) < 0.0001) return null;
+        const ua = ((x4 - x3) * (y1 - y3) - (y4 - y3) * (x1 - x3)) / denom;
+        const ub = ((x2 - x1) * (y1 - y3) - (y2 - y1) * (x1 - x3)) / denom;
+        if (ua >= 0 && ua <= 1 && ub >= 0 && ub <= 1) {
+          return { x: x1 + ua * (x2 - x1), y: y1 + ua * (y2 - y1) };
+        }
+        return null;
+      }
+
+      function getCanvasPos(evt) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: evt.clientX - rect.left,
+          y: evt.clientY - rect.top
+        };
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!gameStarted || isTransitioning || examExpired) return;
+        ensureAudio();
+        isDragging = true;
+        const p = getCanvasPos(e);
+        lastPointer = p;
+        slashTrail.push({ x: p.x, y: p.y, life: 0.25 });
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!isDragging || !gameStarted || examExpired) return;
+        const p = getCanvasPos(e);
+        slashTrail.push({ x: p.x, y: p.y, life: 0.25 });
+
+        if (lastPointer && !isTransitioning) {
+          // 1. 優先偵測繩索線段交叉
+          let hitIndex = -1;
+          let hitPoint = null;
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i];
+            if (n.cut) continue;
+            const hit = segmentIntersects(
+              lastPointer.x, lastPointer.y, p.x, p.y,
+              n.anchorX, n.anchorY, n.x, n.y
+            );
+            if (hit) {
+              hitIndex = i;
+              hitPoint = hit;
+              break;
+            }
+          }
+
+          // 2. 若稍微偏離繩索但劃到答案球本體，也視為割斷該選項，確保必定被吃掉
+          if (hitIndex === -1) {
+            for (let i = 0; i < nodes.length; i++) {
+              const n = nodes[i];
+              if (n.cut) continue;
+              const dist = Math.hypot(p.x - n.x, p.y - n.y);
+              if (dist <= n.radius + 14) {
+                hitIndex = i;
+                hitPoint = { x: p.x, y: p.y };
+                break;
+              }
+            }
+          }
+
+          if (hitIndex !== -1) {
+            cutRope(hitIndex, hitPoint.x, hitPoint.y);
+          }
+        }
+        lastPointer = p;
+      });
+
+      window.addEventListener("pointerup", () => {
+        isDragging = false;
+        lastPointer = null;
+      });
+
+      function wrapCanvasText(text, maxWidth) {
+        const words = text.split("");
+        const lines = [];
+        let current = "";
+        for (let i = 0; i < words.length; i++) {
+          const test = current + words[i];
+          if (ctx.measureText(test).width > maxWidth && current.length > 0) {
+            lines.push(current);
+            current = words[i];
+            if (lines.length === 2) {
+              if (i < words.length - 1) lines[1] = lines[1].slice(0, -1) + "…";
+              return lines;
+            }
+          } else {
+            current = test;
+          }
+        }
+        if (current) lines.push(current);
+        return lines;
+      }
+
+      function update(dt) {
+        // 更新怪獸移動、咬合與眨眼
+        monster.x += (monster.targetX - monster.x) * Math.min(1, dt * 10);
+        if (monster.chompAnim > 0) {
+          monster.chompAnim = Math.max(0, monster.chompAnim - dt * 2.4);
+        }
+        monster.blinkTimer -= dt;
+        if (monster.blinkTimer <= 0) {
+          monster.isBlinking = !monster.isBlinking;
+          monster.blinkTimer = monster.isBlinking ? 0.12 : 2.2 + Math.random() * 2.5;
+        }
+
+        if (monster.swallowTimer > 0) {
+          monster.swallowTimer -= dt;
+          if (monster.swallowTimer <= 0 && activeTargetIndex !== null) {
+            // 吞嚥完成，平滑切換下一題
+            nextQuestion();
+          }
+        }
+
+        nodes.forEach((n, i) => {
+          if (!n.cut) {
+            const gravity = 9.5;
+            const angAcc = -(gravity / n.ropeLen) * 18 * Math.sin(n.angle);
+            n.angVel += angAcc * dt;
+            n.angVel *= 0.996;
+            n.angle += n.angVel * dt;
+            n.x = n.anchorX + Math.sin(n.angle) * n.ropeLen;
+            n.y = n.anchorY + Math.cos(n.angle) * n.ropeLen;
+          } else if (!n.swallowed && i === activeTargetIndex) {
+            // 無論原本擺動角度或切割位置為何，皆平滑拉入怪獸嘴中
+            n.pullElapsed = (n.pullElapsed || 0) + dt;
+            const duration = 0.28;
+            const t = Math.min(1, n.pullElapsed / duration);
+            const ease = t * t * (3 - 2 * t);
+
+            // 怪獸先跟隨到球附近再回到中央，讓咬食軌跡更自然
+            const desiredMonsterX = n.startX * (1 - ease * 0.65) + (W / 2) * (ease * 0.65);
+            monster.targetX = Math.max(75, Math.min(W - 75, desiredMonsterX));
+            monster.mouthOpen = Math.max(monster.mouthOpen, 0.78 + 0.22 * Math.sin(t * Math.PI));
+
+            const goalX = monster.x;
+            const goalY = monster.y + 10;
+            const arcLift = Math.sin(t * Math.PI) * -42;
+            n.x = n.startX + (goalX - n.startX) * ease;
+            n.y = n.startY + (goalY - n.startY) * ease + arcLift;
+
+            if (t >= 1 || Math.hypot(goalX - n.x, goalY - n.y) <= 44) {
+              consumeTargetOption(i);
+            }
+          }
+        });
+
+        if (activeTargetIndex === null && monster.mouthOpen > 0) {
+          monster.mouthOpen = Math.max(0, monster.mouthOpen - dt * 5);
+        }
+
+        // 更新粒子
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vy += 420 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // 更新刀光軌跡
+        for (let i = slashTrail.length - 1; i >= 0; i--) {
+          slashTrail[i].life -= dt;
+          if (slashTrail[i].life <= 0) slashTrail.splice(i, 1);
+        }
+      }
+
+      function drawWoodBeam() {
+        const beamH = 30;
+        const grad = ctx.createLinearGradient(0, 0, 0, beamH);
+        grad.addColorStop(0, "#b57e46");
+        grad.addColorStop(0.5, "#8f5b29");
+        grad.addColorStop(1, "#6b4118");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, beamH);
+
+        ctx.strokeStyle = "rgba(255, 224, 178, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 7);
+        ctx.lineTo(W, 7);
+        ctx.stroke();
+
+        // 固定掛鉤
+        nodes.forEach((n) => {
+          ctx.fillStyle = "#5b3b1e";
+          ctx.beginPath();
+          ctx.arc(n.anchorX, n.anchorY, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#d9c2a3";
+          ctx.beginPath();
+          ctx.arc(n.anchorX, n.anchorY, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      function drawMonster() {
+        const mx = monster.x;
+        const my = monster.y;
+        const scale = monster.swallowTimer > 0
+          ? 1 + Math.sin(monster.swallowTimer * Math.PI * 4) * 0.08
+          : 1;
+
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.scale(scale, scale);
+
+        // 陰影
+        ctx.fillStyle = "rgba(44, 30, 18, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(0, 36, 46, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 可愛綠色 C++ 編譯怪獸身體（Om Nom 風格）
+        const chompSquash = monster.chompAnim > 0 ? 1 + Math.sin(monster.chompAnim * Math.PI) * 0.14 : 1;
+        const bodyGrad = ctx.createRadialGradient(-12, -16, 8, 0, 0, 48);
+        bodyGrad.addColorStop(0, "#8ce96a");
+        bodyGrad.addColorStop(0.65, "#4fb83d");
+        bodyGrad.addColorStop(1, "#2f7d22");
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = "#225718";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 42 * chompSquash, 42 / chompSquash, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 眼睛（追蹤飛過來的答案球）
+        const targetNode = activeTargetIndex !== null ? nodes[activeTargetIndex] : null;
+        let pupilDX = 2;
+        let pupilDY = 0;
+        if (targetNode && !targetNode.swallowed) {
+          const ang = Math.atan2(targetNode.y - (my - 12), targetNode.x - mx);
+          pupilDX = Math.cos(ang) * 4.2;
+          pupilDY = Math.sin(ang) * 4.2;
+        }
+        const eyeOffsets = [-15, 15];
+        eyeOffsets.forEach((ex) => {
+          ctx.fillStyle = "#fff";
+          ctx.strokeStyle = "#225718";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          if (monster.isBlinking) {
+            ctx.moveTo(ex - 9, -12);
+            ctx.lineTo(ex + 9, -12);
+            ctx.stroke();
+          } else {
+            ctx.arc(ex, -12, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#1b1b1b";
+            ctx.beginPath();
+            ctx.arc(ex + pupilDX, -12 + pupilDY, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#fff";
+            ctx.beginPath();
+            ctx.arc(ex + pupilDX + 1.5, -13.5 + pupilDY, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+
+        // 嘴巴
+        const openH = monster.chompAnim > 0
+          ? 4 + (1 - monster.chompAnim) * 14
+          : 7 + monster.mouthOpen * 20;
+        ctx.fillStyle = "#5c1b1b";
+        ctx.beginPath();
+        ctx.ellipse(0, 14, 22, openH, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#225718";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 小牙齒
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(-10, 14 - openH + 1, 6, 5);
+        ctx.fillRect(4, 14 - openH + 1, 6, 5);
+
+        // 標籤
+        ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.font = "bold 11px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("C++ 編譯怪獸", 0, 52);
+
+        ctx.restore();
+      }
+
+      function drawRopesAndBalls() {
+        nodes.forEach((n) => {
+          if (!n.cut) {
+            // 完整繩索
+            ctx.save();
+            ctx.strokeStyle = "#c79a52";
+            ctx.lineWidth = 6;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(n.anchorX, n.anchorY);
+            ctx.lineTo(n.x, n.y);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#f2dca9";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([7, 7]);
+            ctx.beginPath();
+            ctx.moveTo(n.anchorX, n.anchorY);
+            ctx.lineTo(n.x, n.y);
+            ctx.stroke();
+            ctx.restore();
+          } else if (n.snapProgress < 1) {
+            // 斷裂回彈短繩
+            const rem = n.ropeLen * 0.25 * (1 - n.snapProgress);
+            ctx.strokeStyle = "#c79a52";
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(n.anchorX, n.anchorY);
+            ctx.lineTo(n.anchorX + Math.sin(n.angle) * rem, n.anchorY + rem);
+            ctx.stroke();
+          }
+
+          if (n.swallowed) return;
+
+          // 糖果/答案球
+          ctx.save();
+          ctx.translate(n.x, n.y);
+
+          const ballGrad = ctx.createRadialGradient(-n.radius * 0.3, -n.radius * 0.3, 4, 0, 0, n.radius);
+          ballGrad.addColorStop(0, n.color.light);
+          ballGrad.addColorStop(0.55, n.color.main);
+          ballGrad.addColorStop(1, n.color.dark);
+          ctx.fillStyle = ballGrad;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, n.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // 選項代號 A/B/C/D
+          ctx.fillStyle = "#fff";
+          ctx.font = `900 ${Math.round(n.radius * 0.86)}px "Noto Sans TC", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "rgba(0,0,0,0.35)";
+          ctx.shadowBlur = 3;
+          ctx.fillText(n.letter, 0, 1);
+          ctx.shadowBlur = 0;
+
+          // 在球下方繪製精簡選項標籤卡
+          if (!n.cut) {
+            const cardW = Math.min(180, Math.max(108, W / 4 - 22));
+            ctx.font = "700 12px 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
+            const lines = wrapCanvasText(n.text, cardW - 14);
+            const cardH = lines.length * 16 + 10;
+            const cy = n.radius + 10;
+
+            ctx.fillStyle = "rgba(255, 253, 246, 0.94)";
+            ctx.strokeStyle = "#8a5a2b";
+            ctx.lineWidth = 1.8;
+            const rx = -cardW / 2;
+            const rr = 8;
+            ctx.beginPath();
+            ctx.moveTo(rx + rr, cy);
+            ctx.lineTo(rx + cardW - rr, cy);
+            ctx.quadraticCurveTo(rx + cardW, cy, rx + cardW, cy + rr);
+            ctx.lineTo(rx + cardW, cy + cardH - rr);
+            ctx.quadraticCurveTo(rx + cardW, cy + cardH, rx + cardW - rr, cy + cardH);
+            ctx.lineTo(rx + rr, cy + cardH);
+            ctx.quadraticCurveTo(rx, cy + cardH, rx, cy + cardH - rr);
+            ctx.lineTo(rx, cy + rr);
+            ctx.quadraticCurveTo(rx, cy, rx + rr, cy);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#2c1e12";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "top";
+            lines.forEach((line, idx) => {
+              ctx.fillText(line, 0, cy + 6 + idx * 16);
+            });
+          }
+
+          ctx.restore();
+        });
+      }
+
+      function drawEffects() {
+        // 粒子
+        particles.forEach((p) => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 發光銀白刀光軌跡
+        if (slashTrail.length > 1) {
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          for (let i = 1; i < slashTrail.length; i++) {
+            const p0 = slashTrail[i - 1];
+            const p1 = slashTrail[i];
+            const alpha = Math.max(0, p1.life / 0.25);
+            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.lineWidth = 2 + alpha * 7;
+            ctx.shadowColor = "rgba(210, 240, 255, 0.9)";
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function loop(ts) {
+        if (examExpired) return;
+        const dt = lastTime ? Math.min(0.05, (ts - lastTime) / 1000) : 0.016;
+        lastTime = ts;
+
+        update(dt);
+
+        ctx.clearRect(0, 0, W, H);
+        drawMonster();
+        drawRopesAndBalls();
+        drawWoodBeam();
+        drawEffects();
+
+        rafId = requestAnimationFrame(loop);
+      }
+
+      /* ============================
+         5. 題目渲染與流程控制
+         ============================ */
+      function renderQuestion() {
+        const q = quizQuestions[currentIndex];
+        progressPill.textContent = `第 ${currentIndex + 1} / ${quizQuestions.length} 題`;
+        questionBadge.textContent = q.topic;
+        questionText.innerHTML = q.question;
+
+        optionsBar.innerHTML = "";
+        q.options.forEach((optText, i) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "opt-btn";
+          btn.innerHTML = `
+            <span class="opt-letter letter-${LETTERS[i]}">${LETTERS[i]}</span>
+            <span class="opt-label"></span>
+          `;
+          btn.querySelector(".opt-label").textContent = optText;
+          btn.addEventListener("click", () => {
+            ensureAudio();
+            if (!isTransitioning && gameStarted && !examExpired) {
+              const n = nodes[i];
+              cutRope(i, n ? n.x : W / 2, n ? n.y - 40 : H / 2);
+            }
+          });
+          optionsBar.appendChild(btn);
+        });
+
+        setupRoundEntities();
+        isTransitioning = false;
+      }
+
+      function nextQuestion() {
+        if (examExpired) return;
+        clearRoundTimers();
+        currentIndex++;
+        if (currentIndex >= quizQuestions.length) {
+          showResults();
+        } else {
+          renderQuestion();
+        }
+      }
+
+      function showResults() {
+        clearRoundTimers();
+        gameStarted = false;
+        resultCandidateName.textContent = `考生：${candidateName}`;
+        finalScoreText.textContent = `${score} / 100 分`;
+        resultScreen.classList.remove("hidden");
+      }
+
+      function startGame() {
+        if (examExpired) return;
+        const trimmedName = candidateNameInput.value.trim();
+        if (!trimmedName) {
+          nameErrorMsg.textContent = "請先輸入考生姓名（或學號＋姓名）才能開始期末考。";
+          candidateNameInput.focus();
+          return;
+        }
+        nameErrorMsg.textContent = "";
+        candidateName = trimmedName;
+        candidatePill.textContent = `考生：${candidateName}`;
+
+        ensureAudio();
+        playClickSound();
+        buildQuiz();
+        startScreen.classList.add("hidden");
+        resultScreen.classList.add("hidden");
+        gameStarted = true;
+        resizeCanvas();
+        renderQuestion();
+      }
+
+      candidateNameInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          startGame();
+        }
+      });
+
+      startExamBtn.addEventListener("click", startGame);
+      retryBtn.addEventListener("click", () => {
+        resultScreen.classList.add("hidden");
+        startScreen.classList.remove("hidden");
+        candidateNameInput.focus();
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+
+      /* ============================
+         6. 防截圖黑屏保護機制
+         ============================ */
+      let blackoutLockUntil = 0;
+      let blackoutTimer = null;
+
+      function triggerBlackout(reason, holdMs = 0) {
+        if (examExpired) return;
+        blackoutOverlay.classList.add("active");
+        if (reason) blackoutMsg.textContent = reason;
+
+        if (holdMs > 0) {
+          blackoutLockUntil = Math.max(blackoutLockUntil, Date.now() + holdMs);
+          resumeBtn.disabled = true;
+          resumeBtn.textContent = "保護鎖定中（請稍候）...";
+          if (blackoutTimer) clearInterval(blackoutTimer);
+          blackoutTimer = setInterval(() => {
+            const rem = Math.ceil((blackoutLockUntil - Date.now()) / 1000);
+            if (rem <= 0) {
+              clearInterval(blackoutTimer);
+              resumeBtn.disabled = false;
+              resumeBtn.textContent = "返回作答";
+            } else {
+              resumeBtn.textContent = `保護鎖定中（${rem} 秒）...`;
+            }
+          }, 250);
+        } else if (Date.now() >= blackoutLockUntil) {
+          resumeBtn.disabled = false;
+          resumeBtn.textContent = "返回作答";
+        }
+      }
+
+      function clearClipboardSafely() {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText("").catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      resumeBtn.addEventListener("click", () => {
+        if (Date.now() < blackoutLockUntil) return;
+        blackoutOverlay.classList.remove("active");
+      });
+
+      document.addEventListener("keydown", (e) => {
+        const key = (e.key || "").toLowerCase();
+        const code = e.code || "";
+
+        if (
+          e.key === "PrintScreen" ||
+          code === "PrintScreen" ||
+          (e.metaKey && e.shiftKey && ["3", "4", "5", "s"].includes(key)) ||
+          (e.ctrlKey && e.shiftKey && ["s", "i", "j", "c"].includes(key)) ||
+          ((e.ctrlKey || e.metaKey) && key === "p") ||
+          e.key === "F12"
+        ) {
+          e.preventDefault();
+          clearClipboardSafely();
+          triggerBlackout("偵測到截圖、列印或開發者工具快捷鍵，畫面已立即保護。", 3000);
+        }
+      });
+
+      document.addEventListener("keyup", (e) => {
+        if (e.key === "PrintScreen" || e.code === "PrintScreen") {
+          clearClipboardSafely();
+          triggerBlackout("偵測到 PrintScreen 按鍵，已嘗試清除剪貼簿並啟動黑屏保護。", 3000);
+        }
+      });
+
+      window.addEventListener("blur", () => {
+        triggerBlackout("偵測到視窗失去焦點，畫面已暫時遮蔽。");
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          triggerBlackout("偵測到切換分頁或視窗最小化，畫面已暫時遮蔽。");
+        }
+      });
+
+      // 禁止右鍵、複製、剪下、拖曳
+      ["contextmenu", "copy", "cut", "dragstart"].forEach((evName) => {
+        document.addEventListener(evName, (e) => e.preventDefault());
+      });
+
+      /* ============================
+         7. 初始化啟動
+         ============================ */
+      buildQuiz();
+      resizeCanvas();
+      renderQuestion();
+      rafId = requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
